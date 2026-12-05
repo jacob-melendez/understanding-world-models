@@ -1,13 +1,19 @@
 # Contract notes / proposed changes from S2 (DIAMOND pipeline)
 
-## 1. `auto_break` threshold 0.5 rarely fires on Atari (proposed: game-specific chance-level threshold)
+## 1. `auto_break` threshold 0.5 never fires on this data (proposed: game-specific chance-level threshold)
 
 `early_warning.auto_break(ssim, thresh=0.5)` is the contract's break detector. In these games most of the
 64×64 frame is static: Breakout's bricks and walls, Pong's field and Boxing's ring. So SSIM between the generated
 and real frame stays far above 0.5 even after the rollout has visibly lost the game state (wrong ball/paddle/boxer
 positions, see `figures/contact_sheets/`). Observed (results/metrics_*.csv, t ≥ 4):
 
-%SSIMTABLE%
+| game | median SSIM | 5th pct | lowest SSIM | sequences with `auto_break` (0.5) | chance-level threshold | sequences with `auto_break_chance` (median step) |
+|---|---|---|---|---|---|---|
+| Breakout | 0.960 | 0.908 | 0.861 | 0/20 | 0.908 | 4/20 (302) |
+| Pong | 0.953 | 0.924 | 0.894 | 0/20 | 0.925 | 6/20 (122) |
+| Boxing | 0.835 | 0.796 | 0.736 | 0/20 | 0.835 | 20/20 (57) |
+
+In Boxing the generated boxers fade out completely by roughly t = 100–200 (an empty ring), yet SSIM stays around 0.83.
 
 **What S2 did (backward compatible):** `results/break_labels.csv` keeps the contract columns
 `game, seq, auto_break, manual_break` exactly as specified (`auto_break` = `auto_break(ssim)` with the default 0.5),

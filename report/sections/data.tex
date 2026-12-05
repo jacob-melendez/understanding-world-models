@@ -21,7 +21,7 @@ Actions come from DIAMOND's own actor-critic (an LSTM policy trained inside the 
 softmax with probability $0.95$ and uniformly at random with probability $\varepsilon = 0.05$, with a NumPy/PyTorch
 RNG seeded per sequence. Sequence $i$ uses environment seed $1000+i$. The policy plays through life losses (no reset
 on a lost life). An episode that terminates before $T$ steps would be discarded and replaced by the next unused seed;
-%RESAMPLE%
+this never happened (0 of 60 sequences were resampled; \texttt{results/rollout\_manifest.csv}).
 
 \paragraph{Open-loop pairing.}
 Let $x_t$ be the real frame at step $t$ and $a_t$ the action chosen after observing $x_t$, so that $a_t$ produces
@@ -34,6 +34,64 @@ reset on predicted episode ends. The denoiser quantizes its output to 8 bits, an
 and fed back. Rollouts are batched, 10 consecutive sequences per batch, with the PyTorch seed set per batch. The diffusion noise
 is therefore reproducible per batch but not per sequence in isolation.
 
-%PAIRING%
+\paragraph{Alignment check.}
+An off-by-one error in the frame or action index would silently corrupt every later comparison, so we test the pairing
+directly (\texttt{scripts/00\_pairing\_check.py}). From two real episodes per game we cut 8 windows of 12 steps
+(starting at $t = 0, 50, 100, 150$, so the frames are not static), roll each out open loop with 3 noise seeds, and
+compare (i) the first generated frame $\hat x_4$ with $x_3$, $x_4$ and $x_5$, and (ii) the mean MSE over steps
+$4$--$11$ under the true actions, actions shifted by $\pm1$ step (what a convention error would look like), and
+uniformly random actions. Table~\ref{tab:pairing} shows that $\hat x_4$ is 21--36$\times$ closer to $x_4$ than to its
+temporal neighbours on Breakout and Pong (5--7$\times$ on Boxing), and that the true actions beat both shifts and
+random actions in every game. We also checked that replaying each stored seed and action sequence in a fresh emulator
+reproduces all 500 stored real frames bit for bit, and that $\hat x_{0:3} = x_{0:3}$ exactly.
 
-%DATASET%
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccccccc}
+\toprule
+ & \multicolumn{3}{c}{MSE$(\hat x_4, x_k)$} & \multicolumn{4}{c}{mean MSE, steps 4--11} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-8}
+Game & $k=3$ & $k=4$ & $k=5$ & true & shift $+1$ & shift $-1$ & random \\
+\midrule
+Breakout & $4.3\cdot10^{-4}$ & $\mathbf{1.8\cdot10^{-5}}$ & $3.8\cdot10^{-4}$ & $\mathbf{3.1\cdot10^{-5}}$ & $3.6\cdot10^{-4}$ & $3.5\cdot10^{-4}$ & $5.3\cdot10^{-4}$ \\
+Pong     & $4.7\cdot10^{-4}$ & $\mathbf{1.3\cdot10^{-5}}$ & $4.2\cdot10^{-4}$ & $\mathbf{4.1\cdot10^{-5}}$ & $2.0\cdot10^{-4}$ & $2.6\cdot10^{-4}$ & $3.9\cdot10^{-4}$ \\
+Boxing   & $2.2\cdot10^{-3}$ & $\mathbf{4.1\cdot10^{-4}}$ & $2.8\cdot10^{-3}$ & $\mathbf{2.2\cdot10^{-3}}$ & $3.2\cdot10^{-3}$ & $3.5\cdot10^{-3}$ & $4.3\cdot10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\caption{Pairing check (\texttt{results/pairing\_check.json}): 8 windows $\times$ 3 noise seeds per game. MSE is on
+$[0,1]$-scaled RGB.}
+\label{tab:pairing}
+\end{table}
+
+\paragraph{Dataset.}
+For each game we generate 20 paired sequences of $T=500$ steps (33~s of game time), i.e.\ 496 open-loop predictions
+per sequence and 29{,}760 generated frames in total. On the 4-core CPU container (no GPU) one batched step of 10
+sequences takes about 0.85~s (3 denoiser evaluations), so each game took about 15~min and the whole dataset 46~min.
+Per-step metrics follow \S\ref{sec:toolkit} (\texttt{results/metrics\_\{game\}.csv}, 30{,}000 rows per game). The
+median MSE over sequences rises from $1.1\cdot10^{-4}$, $1.3\cdot10^{-5}$ and $1.2\cdot10^{-5}$ (Breakout, Pong, Boxing)
+at $t=4$ to $3.9\cdot10^{-3}$, $6.0\cdot10^{-4}$ and $4.4\cdot10^{-3}$ at $t=499$. Figure~\ref{fig:alignment} shows the
+first 50 steps. Pong stays visually on track, while the Breakout ball and the Boxing poses diverge within
+5--30 steps. Later, the Boxing boxers fade out of the generated frames entirely, leaving an empty ring
+(\texttt{figures/contact\_sheets/}). Because these failures remove small, high-contrast sprites, they are
+exactly the kind of loss of high-spatial-frequency content our spectral metrics are designed to see.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figures/figS0_alignment.png}
+\caption{Real emulator (top of each pair) vs.\ DIAMOND open-loop rollout under the same actions (bottom), seed 1000,
+every 5 steps. Green frames are the shared context $t<4$.}
+\label{fig:alignment}
+\end{figure}
+
+\paragraph{Break labels.}
+The break detector of \S\ref{sec:toolkit} (SSIM below 0.5 for 10 consecutive steps) never fires on this data: the
+lowest per-step SSIM is 0.86 (Breakout), 0.89 (Pong) and 0.74 (Boxing). SSIM is averaged over the whole frame, and
+the static bricks, field and ring dominate it. We therefore also report a game-specific \emph{chance-level}
+break: the first step after which SSIM stays, for 10 steps, below the median SSIM between real frames of two
+\emph{different} episodes at the same step (0.908, 0.925 and 0.835 for Breakout, Pong and Boxing; 2000 pairs each).
+Below this level a rollout is no closer to the truth than a realistic but unrelated frame. Under this rule 4/20
+Breakout, 6/20 Pong and 20/20 Boxing sequences break, with median break steps 302, 122 and 57
+(\texttt{results/break\_labels.csv}, column \texttt{auto\_break\_chance}). Two caveats apply. First, DIAMOND was trained with
+episodes cut at every lost life, so it never saw a Breakout life-loss transition, while 15 of our 20 real Breakout
+sequences lose at least one life (30 losses, logged in \texttt{results/rollout\_events.csv}). Second, contact sheets
+for all 60 sequences are provided for optional hand labelling.
