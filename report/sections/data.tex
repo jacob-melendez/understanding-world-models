@@ -1,1 +1,39 @@
 % owner: S2 (DIAMOND data pipeline)
+\section{Data: Paired DIAMOND Rollouts}
+\label{sec:data}
+
+\paragraph{Models and emulator.}
+We use the pretrained Atari-100k checkpoints of DIAMOND~\cite{alonso2024diamond}
+(\texttt{eloialonso/diamond}, code at commit \texttt{5bcd159}) for Breakout, Pong and Boxing. Each checkpoint
+contains the diffusion world model (a U-Net denoiser conditioned on the last $n=4$ frames and actions), a
+reward/termination model and an actor-critic policy. The real system is the Arcade Learning Environment
+(\texttt{\{Game\}NoFrameskip-v4}, \texttt{ale-py 0.9.0}, minimal action set) with sticky actions \emph{off}
+(\texttt{repeat\_action\_probability = 0}, unlike the stochastic protocol of~\cite{machado2018revisiting}), so the
+real trajectory is a deterministic function of the seed and the actions. Frames go through DIAMOND's own
+preprocessing: 1--30 random no-ops at reset (drawn from the seeded env RNG), frame skip 4, a max over the last two
+emulator frames (which suppresses sprite flicker), and an \texttt{INTER\_AREA} (box-filter) resize from
+$210\times160$ to $64\times64$ RGB. That resize is an anti-aliasing low-pass filter followed by downsampling, so the
+data are already band-limited relative to the native screen before any of our spectra are taken. One agent step
+is 4 emulator frames, so the sampling rate in time is $f_s = 1$~step$^{-1}$ = 15~Hz of game time.
+
+\paragraph{Action policy.}
+Actions come from DIAMOND's own actor-critic (an LSTM policy trained inside the world model), sampled from its
+softmax with probability $0.95$ and uniformly at random with probability $\varepsilon = 0.05$, with a NumPy/PyTorch
+RNG seeded per sequence. Sequence $i$ uses environment seed $1000+i$. The policy plays through life losses (no reset
+on a lost life). An episode that terminates before $T$ steps would be discarded and replaced by the next unused seed;
+%RESAMPLE%
+
+\paragraph{Open-loop pairing.}
+Let $x_t$ be the real frame at step $t$ and $a_t$ the action chosen after observing $x_t$, so that $a_t$ produces
+$x_{t+1}$. The generated video $\hat x$ starts from the same context, $\hat x_t = x_t$ for $t<4$, and then runs
+open loop: $\hat x_t \sim p_\theta(\cdot \mid \hat x_{t-4:t-1}, a_{t-4:t-1})$ for $t \ge 4$, using only its own
+previous outputs. This matches how DIAMOND was trained (it predicts $x_{i+4}$ from $x_{i:i+3}$ and $a_{i:i+3}$). We call
+DIAMOND's sampler directly with its Atari imagination settings (3 Euler steps of the EDM probability-flow ODE,
+$\sigma \in [2\cdot10^{-3}, 5]$, $\rho=7$, no stochastic churn), not its \texttt{WorldModelEnv}, which would
+reset on predicted episode ends. The denoiser quantizes its output to 8 bits, and that same 8-bit frame is stored
+and fed back. Rollouts are batched, 10 consecutive sequences per batch, with the PyTorch seed set per batch. The diffusion noise
+is therefore reproducible per batch but not per sequence in isolation.
+
+%PAIRING%
+
+%DATASET%
