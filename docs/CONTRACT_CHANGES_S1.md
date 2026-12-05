@@ -16,7 +16,7 @@ None of these change a binding signature; they document behaviour the contract l
    floored at 1e-6·max(1, max|map|); a plateau of equal maxima is reported once.
 
 3. **Additional helpers (not in contract, safe to ignore):** `spectra.band_limited_corr_all(a, b)` (all bands,
-   shared FFT), `early_warning.baseline_end`, `early_warning.LEAD_COLUMNS`, `plotting.shade_bands`,
+   shared FFT), `early_warning.baseline_start`, `early_warning.LEAD_COLUMNS`, `plotting.shade_bands`,
    `plotting.GAME_COLORS`, `plotting.METRIC_LABELS`, `plotting.COL_W/FULL_W`.
 
 4. **Edge-case semantics chosen:** `auto_break`/`crossing_step` require the whole persist window inside the series;
