@@ -49,6 +49,10 @@ for a single $1/f^2$ image the same shift changes individual $P(r)$ bins by up t
 $D=0.25\pm0.05$ (mean $\pm$ s.d.\ over 200 images), comparable to the $D=0.34\pm0.10$ between two independent
 realisations of the same process. Single-frame drift therefore has a noise floor of a few tenths, and we
 interpret it through baselines and averages rather than absolute values.
+Two further caveats follow from the definitions: the periodic Hann window is zero on the first row and column and
+small near the borders, so changes confined to the frame edges (score bars, walls) are strongly attenuated in $P(r)$;
+and on a blank frame $P(r)\approx0$, so $\log(P+\epsilon)$ saturates at $\log\epsilon$ and a single blank
+generated frame yields $D\approx20$. We therefore summarise $D(t)$ with medians across sequences.
 
 \paragraph{Per-step metrics.}
 With $P_g^{(t)}$ and $P_r^{(t)}$ the radial spectra of generated and real frame $t$, the \emph{spectral drift} is
@@ -81,7 +85,7 @@ deviation $\sigma$. The metric \emph{crosses} at the first $t\ge4$ for which $s\
 $5$ consecutive steps ($k=3$); NaNs break a run. A rollout \emph{breaks} at the first $t\ge4$ at which SSIM stays
 below $0.5$ for 10 consecutive steps (or at a manual label). The lead time is break step minus crossing step, so a
 positive lead means the metric warned first. The flicker index is undefined before $t=31$, so its baseline uses
-the 21 steps starting at its first defined step, and its crossings are searched after that window.
+the 21 steps starting at its first defined step ($31\le t\le51$), and its crossings are searched from $t=31$.
 
 \paragraph{Validation on images with known spectra.}
 Figure~\ref{fig:validation} and the unit tests check each estimator against theory. (i)~An on-bin sinusoid at

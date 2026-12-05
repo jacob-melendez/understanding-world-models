@@ -29,7 +29,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 import numpy as np
-from scipy.ndimage import maximum_filter
+from scipy.ndimage import label, maximum_filter
 from scipy.signal.windows import hann
 
 BANDS: dict[str, tuple[int, int]] = {"low": (1, 6), "mid": (6, 16), "high": (16, 33)}
@@ -114,7 +114,7 @@ def _radial_matrix(h: int, w: int, rmax: int) -> np.ndarray:
     M[np.nonzero(keep)[0], r[keep]] = 1.0
     counts = M.sum(axis=0)
     if np.any(counts == 0):
-        raise ValueError(f"rmax={rmax} has empty radial bins for a {h}x{w} grid")
+        raise ValueError(f"rmax={rmax} has empty radial bins for a {h}x{w} grid; pass rmax <= min(h, w) // 2")
     M /= counts
     M.setflags(write=False)
     return M
@@ -251,6 +251,8 @@ def temporal_flicker(video_luma: np.ndarray, win: int = 32) -> np.ndarray:
     G = V V^T (V = video reshaped to [T, H*W]) they equal trace(Q · G[window, window]). This is exact and avoids
     materialising [T, H, W, win] windows. A static window (no temporal energy) gives NaN.
     """
+    if int(win) < 2:
+        raise ValueError(f"win must be >= 2, got {win}")
     v = np.asarray(video_luma, dtype=np.float64)
     T = v.shape[0]
     out = np.full(T, np.nan)
@@ -300,7 +302,8 @@ def find_periodic_peaks(diff_log2d: np.ndarray, z: float = 4.0, min_ring: int = 
     * Ring statistics for a pixel with radial bin r use all pixels with |r_i - r| ≤ h, where h ≥ 1 is the smallest
       half-width giving at least ``min_ring`` pixels (extra keyword, default 64), so that tiny rings (r = 1, or the
       corner rings beyond Nyquist, where a checkerboard's window side lobes would otherwise dominate the ring)
-      still have robust statistics. Robust std = 1.4826 · MAD, floored at 1e-12.
+      still have robust statistics. Robust std = 1.4826 · MAD, floored at 1e-6 · max(1, max|map|).
+    * Non-finite input raises ValueError. A plateau of equal local maxima is reported once.
     * A local maximum is ≥ all 8 neighbours with periodic (wrap-around) boundaries, since the DFT grid is periodic.
     * DC is skipped. All rings are searched, including the corners r > 32 (e.g. a checkerboard sits at
       (-32, -32), r = 45).
@@ -311,12 +314,18 @@ def find_periodic_peaks(diff_log2d: np.ndarray, z: float = 4.0, min_ring: int = 
       isolated weak peaks with care and prefer peaks at the upsampling frequencies (N/2, N/4).
     """
     d = np.asarray(diff_log2d, dtype=np.float64)
+    if d.ndim != 2:
+        raise ValueError(f"expected a 2-D map, got shape {d.shape}")
+    if not np.all(np.isfinite(d)):
+        raise ValueError("diff_log2d contains NaN or inf")
     h, w = d.shape
     r = _radial_bin_cached(h, w)
     cy, cx = h // 2, w // 2
     rvals = np.unique(r)
     med = np.zeros(int(r.max()) + 1)
     sig = np.zeros_like(med)
+    # Relative floor on the robust std, so that a (near-)constant map does not turn round-off into "peaks".
+    sig_floor = 1e-6 * max(1.0, float(np.abs(d).max()))
     for rv in rvals:
         half = 1
         while np.count_nonzero(np.abs(r - rv) <= half) < min_ring and half < r.max():
@@ -324,13 +333,18 @@ def find_periodic_peaks(diff_log2d: np.ndarray, z: float = 4.0, min_ring: int = 
         sel = d[np.abs(r - rv) <= half]
         m = np.median(sel)
         med[rv] = m
-        sig[rv] = max(1.4826 * np.median(np.abs(sel - m)), 1e-12)
+        sig[rv] = max(1.4826 * np.median(np.abs(sel - m)), sig_floor)
     zmap = (d - med[r]) / sig[r]
     is_max = d >= maximum_filter(d, size=3, mode="wrap")
     cand = is_max & (zmap > z)
     cand[cy, cx] = False
+    # A plateau of equal maxima is one peak: keep its highest-z pixel per 8-connected component.
+    lab, n = label(cand, structure=np.ones((3, 3), dtype=int))
     out = []
-    for iy, ix in zip(*np.nonzero(cand)):
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(lab == i)
+        j = int(np.argmax(zmap[ys, xs]))
+        iy, ix = ys[j], xs[j]
         out.append((int(iy - cy), int(ix - cx), float(d[iy, ix] - med[r[iy, ix]])))
     out.sort(key=lambda p: -p[2])
     return out

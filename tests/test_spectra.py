@@ -380,3 +380,16 @@ def test_find_periodic_peaks_detects_upsampling_artefacts(period, expected):
     hmin = min(h for ky, kx, h in peaks if (ky, kx) in expected)
     assert all(h < 0.3 * hmin for ky, kx, h in peaks if (ky, kx) not in expected)
     assert all(h > 0 for _, _, h in peaks)
+
+
+def test_find_periodic_peaks_robustness():
+    d = np.zeros((N, N))
+    assert S.find_periodic_peaks(d) == []
+    d[10, 20] = 1e-9  # round-off-sized bump on a flat map is not a peak
+    assert S.find_periodic_peaks(d) == []
+    d = np.zeros((N, N))
+    d[10:13, 20:23] = 5.0  # plateau → one peak
+    assert len(S.find_periodic_peaks(d)) == 1
+    d[0, 0] = np.nan
+    with pytest.raises(ValueError):
+        S.find_periodic_peaks(d)
