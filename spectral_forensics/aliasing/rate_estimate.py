@@ -39,18 +39,33 @@ def _harmonic_mask(n_phi: int, n_spokes: int) -> np.ndarray:
     return (k % n_spokes == 0) & (k != 0)
 
 
+_REF_FUND: dict[int, float] = {}
+
+
+def _ref_fund(n_spokes: int) -> float:
+    """N-th harmonic amplitude of a static, impulse-sampled wheel (the contrast reference)."""
+    if n_spokes not in _REF_FUND:
+        from .wheel import render_wheel
+        p = angular_profile(render_wheel(n_spokes, 0.0))
+        _REF_FUND[n_spokes] = float(2 * np.abs(np.fft.rfft(p)[n_spokes]) / p.size)
+    return _REF_FUND[n_spokes]
+
+
 def estimate_rotation(frame_a: np.ndarray, frame_b: np.ndarray, n_spokes: int,
-                      upsample: int = UPSAMPLE) -> float:
+                      upsample: int = UPSAMPLE, min_rel_contrast: float = 0.02) -> float:
     """Rotation from frame_a to frame_b in spoke periods, wrapped to [-0.5, 0.5).
 
-    Returns NaN if either profile has no energy in the spoke harmonics.
+    Returns NaN if either frame has (almost) no spokes: if its N-th angular-harmonic amplitude is below
+    ``min_rel_contrast`` times that of a static impulse-sampled wheel. Without this guard the estimate locks
+    onto the pixel grid's 4-fold structure (e.g. a fully blurred wheel at nu = 1).
     """
     pa, pb = angular_profile(frame_a), angular_profile(frame_b)
     n = pa.size
     A, B = np.fft.fft(pa), np.fft.fft(pb)
-    mask = _harmonic_mask(n, n_spokes)
-    if np.sum(np.abs(A[mask]) ** 2) < 1e-14 or np.sum(np.abs(B[mask]) ** 2) < 1e-14:
+    thr = min_rel_contrast * _ref_fund(n_spokes) * n / 2
+    if abs(A[n_spokes]) < thr or abs(B[n_spokes]) < thr:
         return float("nan")
+    mask = _harmonic_mask(n, n_spokes)
     # p_b(phi) = p_a(phi - d)  <=>  B_k = A_k exp(-i k d);  c(d) = sum conj(A_k) B_k exp(+i k d) peaks at d.
     X = np.where(mask, np.conj(A) * B, 0.0)
     m = n * upsample

@@ -174,3 +174,11 @@ def test_cnn_shapes_and_quick_training():
     model, hist = train_model(X, Y, X[:64], Y[:64], epochs=2, batch=64, log=lambda *a: None)
     assert hist["train_loss"][1] < hist["train_loss"][0]
     assert predict(model, X[:5]).shape == (5, 32, 32)
+
+
+def test_estimator_nan_when_blur_erases_spokes():
+    # At nu = 1 a 100%-shutter box filter averages over exactly one spoke period: no spokes are left, so the
+    # estimator must not lock onto the pixel grid's 4-fold structure.
+    for n in SPOKES:
+        v = render_video(n, 1.0, 2, 0.2, blur=True)
+        assert np.isnan(estimate_rotation(v[0], v[1], n))

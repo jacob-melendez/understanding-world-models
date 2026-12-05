@@ -46,6 +46,24 @@ def pearson(a, b):
     return float(np.corrcoef(a[m], b[m])[0, 1])
 
 
+def load_or_train(cond, X, Y, Xv, Yv, args):
+    """Train (or, with --reuse, load the cached data/aliasing/*.pt model and its saved history)."""
+    import torch
+    from spectral_forensics.aliasing.cnn import build_model
+    tag = f"{cond}_n{args.n_train}_e{args.epochs}_s{args.seed}"
+    path = ROOT / "data" / "aliasing" / f"model_{tag}.pt"
+    if args.reuse and path.exists():
+        ck = torch.load(path, weights_only=False)
+        model = build_model()
+        model.load_state_dict(ck["state"])
+        print(f"[{cond}] loaded cached model {path.name}", flush=True)
+        return model, ck["hist"]
+    model, hist = train_model(X, Y, Xv, Yv, epochs=args.epochs, seed=args.seed)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"state": model.state_dict(), "hist": hist}, path)
+    return model, hist
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
@@ -53,13 +71,15 @@ def main():
     ap.add_argument("--n-val", type=int, default=2000)
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--reuse", action="store_true", help="load cached models from data/aliasing if present")
     args = ap.parse_args()
     if args.quick:
         args.n_train, args.n_val, args.epochs = 3000, 500, 2
     t_start = time.time()
 
     nu_grid = np.round(np.linspace(0.0, 1.5, 61), 6)
-    thetas = np.linspace(0, 2 * np.pi, 4, endpoint=False) + 0.1
+    # theta0 stepped by an irrational fraction of 2*pi, so no two are equivalent under any N-fold symmetry
+    thetas = (0.1 + 2 * np.pi * 0.6180339887 * np.arange(4)) % (2 * np.pi)
     lut = WheelLUT(SPOKES)
     ref_fund = {n: spoke_contrast(render_wheel(n, 0.0), n)["fund"] for n in SPOKES}
 
@@ -76,7 +96,7 @@ def main():
         X, Y, *_ = make_dataset(lut, args.n_train, blur, rng)
         Xv, Yv, *_ = make_dataset(lut, args.n_val, blur, rng)
         print(f"[{cond}] training ({len(X)} samples, {args.epochs} epochs)", flush=True)
-        model, hist = train_model(X, Y, Xv, Yv, epochs=args.epochs, seed=args.seed)
+        model, hist = load_or_train(cond, X, Y, Xv, Yv, args)
         out["train_loss"][cond] = hist["train_loss"][-1]
         out["val_loss"][cond] = hist["val_loss"][-1]
         out["train_curve"][cond] = {"train": hist["train_loss"], "val": hist["val_loss"],
