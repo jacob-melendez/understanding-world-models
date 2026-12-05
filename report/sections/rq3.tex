@@ -1,1 +1,116 @@
 % owner: S4 (RQ3 spectral correction)
+\section{RQ3: Spectral Correction Between Steps}
+\label{sec:rq3}
+
+\paragraph{Question.} If DIAMOND's open-loop errors show up as a drifting radial spectrum, does pushing every generated
+frame's spectrum back toward real-play statistics, \emph{inside} the feedback loop, extend the stable horizon?
+
+\paragraph{Filter.} Let $X_c[k]$ be the unwindowed 2-D DFT of colour channel $c$ of a generated $64\times64$ frame, and
+$P_{\mathrm{gen}}(r)$ that frame's Hann-windowed radial luminance power (Sec.~\ref{sec:toolkit}). Each channel is filtered
+by multiplication in the frequency domain,
+\begin{equation}
+  Y_c[k] = G\big(r(k)\big)\,X_c[k],\qquad
+  G(r) = \operatorname{clip}\!\Big(\sqrt{\tfrac{P_{\mathrm{ref}}(r)+\epsilon}{P_{\mathrm{gen}}(r)+\epsilon}},\,0.5,\,2\Big),
+  \quad G(0)=1,
+\end{equation}
+followed by $y_c=\Re\{\mathrm{IDFT}(Y_c)\}$ and clipping to $[0,1]$. Here $r(k)=\mathrm{round}(|k|)$, and corner bins with
+$r>32$ use $G(32)$. By the convolution theorem this is a circular convolution with $g=\mathrm{IDFT}\{G\}$. $G$ is real,
+non-negative and depends only on $|k|$, so $G[k]=G[-k]$ and $g$ is real and even. The filter is therefore
+\emph{zero-phase}: by the shift theorem it changes the amplitude of each frequency without moving any content. Because
+the gain is the amplitude ratio, the output power is about $P_{\mathrm{ref}}$. With $G(0)=1$ the mean brightness is
+unchanged before clipping, and the $[0.5,2]$ clip limits noise amplification (at most $\pm 6$\,dB). The unit tests check
+the following:
+\begin{itemize}
+  \item $G\equiv1$ when the spectra match, and the frame is then unchanged;
+  \item the impulse response is real and even, and the filter commutes with circular shifts;
+  \item the centroid and the cross-correlation peak stay at zero lag;
+  \item for a Gaussian-blurred ($\sigma=0.4$\,px) power-law image, the filter driven by the sharp image's $P(r)$ cuts the
+  log-spectral error by more than 50\% within the default clip.
+\end{itemize}
+The filter is applied as DIAMOND's \texttt{post\_step\_hook}, to every generated frame \emph{before} it is stored and fed
+back as conditioning.
+
+\paragraph{Setup.} $P_{\mathrm{ref}}$ is the mean radial power over all frames of five \emph{separate} real episodes
+(seeds 2000--2004), so the reference never sees a test sequence. The test set for each game is 10 sequences (seeds
+1000--1009, $T=500$) of real frames and actions. Each is rolled out twice from the same four real context frames with the
+same torch seed: without the hook (\texttt{none}) and with it (\texttt{spectral}). The horizon is the contract's
+\texttt{auto\_break} (first $t$ at which SSIM stays below 0.5 for 10 steps), with a missing break censored at $T$. Paired
+tests are two-sided Wilcoxon signed-rank tests over the 10 sequences; with $n=10$, the smallest possible $p$ is 0.002.
+Each condition took about 6--7\,min on 4 CPU cores. Spectral drift $D(t)$ is only a manipulation check, because the
+filter targets the same statistic by construction. The outcomes are SSIM, MSE and the horizon. We ran Breakout (the
+primary game) and Pong.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig5_correction.pdf}
+  \includegraphics[width=\linewidth]{../figures/fig5_correction_pong.pdf}
+  \caption{RQ3 on Breakout (top) and Pong (bottom), 10 paired rollouts each, $T=500$. (a, a$'$)~Median and IQR of $D(t)$
+  and MSE. (b)~No rollout reaches the SSIM$<0.5$ break in either condition, so each sequence's mean SSIM over $t\ge4$ is
+  shown instead (red: lower with the filter). (c)~Mean applied gain $G(r)$ and its IQR, with the low/mid/high bands
+  shaded.}
+  \label{fig:rq3}
+\end{figure}
+
+\paragraph{Results.}
+\begin{itemize}
+  \item \textbf{The horizon cannot be compared at the contract threshold.} In all 40 rollouts, DIAMOND never breaks at
+  SSIM\,$<0.5$ within 500 steps, so every run is censored and the change in break step is $0$ for all 20 pairs.
+  \item \textbf{Every outcome measure got worse with the filter} (Fig.~\ref{fig:rq3}):
+  \begin{itemize}
+    \item \emph{Breakout.} Mean SSIM fell from 0.957 to 0.813, and mean MSE rose from $1.83\times10^{-3}$ to
+    $3.64\times10^{-3}$ (10/10 sequences worse, $p=0.002$).
+    \item \emph{Pong.} SSIM fell from 0.951 to 0.739, and MSE rose from $0.60\times10^{-3}$ to $2.89\times10^{-3}$ (10/10
+    worse, $p=0.002$).
+  \end{itemize}
+  \item \textbf{Stricter thresholds favour no filter.} We re-ran \texttt{auto\_break} with stricter SSIM thresholds:
+  \begin{itemize}
+    \item at SSIM\,$<0.9$, 3/10 unfiltered Breakout rollouts break, against all 10 filtered ones (each at $t=4$);
+    \item on Pong, 1/10 unfiltered rollouts break, against 10/10 filtered ones, with a median break at $t=18.5$;
+    \item at SSIM\,$<0.8$, no unfiltered rollout breaks in either game, but every filtered one does (Pong median
+    $t=60$).
+  \end{itemize}
+  \item \textbf{The manipulation check is mixed.}
+  \begin{itemize}
+    \item \emph{Breakout.} Mean drift fell slightly, from 0.366 to 0.290 (8/10 sequences, $p=0.32$). Over $t\in[4,30]$,
+    however, it rose from 0.089 to 0.492 ($p=0.002$), above the floor
+    $\overline{D}(P_{\mathrm{ref}},P_{\mathrm{real}})=0.277$.
+    \item \emph{Pong.} Drift roughly doubled, from 0.550 to 1.068 (10/10, $p=0.002$). The generated Pong frames have too
+    little high-band power, so the high band was boosted by an average of $1.47\times$, and 23\% of high-band gains hit the
+    $2\times$ ceiling. In Breakout the mean gain stays within $1.00$--$1.04$ in every band.
+  \end{itemize}
+\end{itemize}
+
+\paragraph{Controls.}
+\begin{itemize}
+  \item \textbf{One pass on real frames.} Applying the filter once to the real test frames already costs SSIM
+  (mean 0.884 on Breakout, minimum 0.643; mean 0.933 on Pong). This is Gibbs-like ringing from a ring-wise gain applied
+  to the hard edges and flat black backgrounds of Atari frames, and SSIM is very sensitive to it.
+  \item \textbf{Perfect world model.} Here the next frame is the previous frame plus the \emph{true} change, with the
+  filter in the loop. Without the filter this reproduces the real video exactly.
+  \begin{itemize}
+    \item On Breakout it breaks after a median of 34 steps (9/10 sequences) and drifts $+0.064$ brighter. The cause is
+    that clipping at 0 rectifies the negative ringing lobes, which adds energy the next step measures and ``corrects''
+    again.
+    \item The synthetic toy model in \texttt{results/correction\_synthetic\_summary.json} adds blur and noise at each
+    step. With the filter, drift falls from 1.68 to 0.32, but the median break moves \emph{earlier}, from step 117 to
+    step 8.
+  \end{itemize}
+  \item \textbf{DIAMOND resists that runaway.} DIAMOND under the filter never reaches the SSIM\,$<0.5$ break. Its
+  denoiser maps the filtered frames back toward the training distribution at each step, which bounds the damage. On
+  Breakout, SSIM recovers to about 0.87 after $t\approx200$.
+\end{itemize}
+
+\paragraph{Interpretation.} RQ3's answer is negative: the spectral correction did not extend the stable horizon and it
+reduced fidelity on every outcome. We see three reasons.
+\begin{enumerate}
+  \item \textbf{Magnitude is not meaning.} The radial power spectrum discards phase, and therefore position. A misplaced
+  ball or paddle, the main open-loop failure, has nearly the same $P(r)$ as the correct frame, so no zero-phase filter
+  can fix it.
+  \item \textbf{$P_{\mathrm{ref}}$ is a population mean, not a target for each frame.} Individual Atari frames
+  legitimately differ from the mean spectrum (the floor above is 0.28 on Breakout and 0.54 on Pong). Pulling each frame
+  toward the average injects error even where the model was right.
+  \item \textbf{Boosting the high band amplifies what diffusion leaves there.} In Pong, gains of up to $2\times$ above
+  $r=16$ amplify sampler noise and quantisation residue rather than restore detail.
+\end{enumerate}
+A useful correction would need to be phase-aware or conditioned on the frame's content, for example spectral guidance
+inside the denoiser. A global post-hoc equaliser between steps is not enough.

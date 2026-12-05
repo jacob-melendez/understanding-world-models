@@ -1,6 +1,48 @@
 {
   "T": 500,
   "n_seq": 10,
+  "horizon_threshold_sensitivity": {
+    "ssim<0.9": {
+      "none": {
+        "n_broke": 3,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 10,
+        "median_censored": 4.0
+      }
+    },
+    "ssim<0.8": {
+      "none": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 10,
+        "median_censored": 4.0
+      }
+    },
+    "ssim<0.7": {
+      "none": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 10,
+        "median_censored": 4.0
+      }
+    },
+    "ssim<0.6": {
+      "none": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      }
+    }
+  },
   "censoring": "a missing auto_break (never broke within T) is set to T; note auto_break can only fire at t <= T-10 (10-step persistence window), and Wilcoxon on censored data is approximate",
   "n_nonzero_break_pairs": 0,
   "n_censored": {

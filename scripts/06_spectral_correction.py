@@ -251,9 +251,21 @@ def summarise(brk: pd.DataFrame, met: pd.DataFrame, T: int) -> dict:
     # early-window (t in [4, 30]) drift, before most rollouts break
     early = met[(met.t >= 4) & (met.t <= 30)].groupby(["condition", "seq"])["drift"].mean()
     de = (early.loc["spectral"] - early.loc["none"]).to_numpy()
+    # sensitivity of the horizon to the SSIM threshold (the contract's auto_break uses 0.5)
+    from spectral_forensics.early_warning import auto_break
+
+    sens = {}
+    for th in (0.9, 0.8, 0.7, 0.6):
+        res = {}
+        for c in CONDITIONS:
+            bs = np.array([auto_break(g.sort_values("t")["ssim"].to_numpy(), thresh=th)
+                           for _, g in met[met.condition == c].groupby("seq")])
+            res[c] = dict(n_broke=int(np.isfinite(bs).sum()), median_censored=float(np.median(np.where(np.isnan(bs), T, bs))))
+        sens[f"ssim<{th}"] = res
     return dict(
         T=T,
         n_seq=int(len(piv)),
+        horizon_threshold_sensitivity=sens,
         censoring=("a missing auto_break (never broke within T) is set to T; note auto_break can only fire at "
                    "t <= T-10 (10-step persistence window), and Wilcoxon on censored data is approximate"),
         n_nonzero_break_pairs=int((d != 0).sum()),
