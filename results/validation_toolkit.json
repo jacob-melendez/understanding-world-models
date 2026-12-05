@@ -47,6 +47,12 @@
     "max_rel_change_hann": 0.6930841737265457,
     "drift_hann": 0.2391903536599806
   },
+  "drift_floor": {
+    "independent_mean": 0.33761341624592944,
+    "independent_std": 0.09845368401541801,
+    "shift_hann_mean": 0.2479214122232969,
+    "shift_hann_std": 0.04573377306007034
+  },
   "parseval_rel_err": 1.6372735297054696e-16,
   "sinusoid": {
     "k": [

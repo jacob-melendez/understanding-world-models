@@ -99,6 +99,15 @@ def main():
         "drift_hann": float(S.spectral_drift(Pb_w, Pa_w)),
     }
 
+    # ---- drift noise floor: two independent realisations of the same 1/f^2 process ---------------
+    A = np.stack([Y.power_law_noise(N, 2, rng) for _ in range(N_IMG)])
+    B = np.stack([Y.power_law_noise(N, 2, rng) for _ in range(N_IMG)])
+    d_ind = S.spectral_drift(S.radial_profile(S.power_spectrum_2d(A)), S.radial_profile(S.power_spectrum_2d(B)))
+    d_sh = S.spectral_drift(S.radial_profile(S.power_spectrum_2d(Y.circular_shift(A, 13, -21))),
+                            S.radial_profile(S.power_spectrum_2d(A)))
+    out["drift_floor"] = {"independent_mean": float(d_ind.mean()), "independent_std": float(d_ind.std()),
+                          "shift_hann_mean": float(d_sh.mean()), "shift_hann_std": float(d_sh.std())}
+
     # ---- Parseval -----------------------------------------------------------------------------------
     ps = S.power_spectrum_2d(img, window=False)
     out["parseval_rel_err"] = float(abs(ps.sum() - N * N * img.var()) / (N * N * img.var()))
@@ -136,6 +145,10 @@ def main():
               f"Hann {b['max_abs_log_err_hann']:.3f} (r <= {b['r_max_compared']})")
     print(f"shift theorem: max rel change of P(r), rect {out['shift']['max_rel_change_rect']:.1e}, "
           f"Hann {out['shift']['max_rel_change_hann']:.2f}")
+    df_ = out["drift_floor"]
+    print(f"drift floor (1/f^2, single frames): independent realisations {df_['independent_mean']:.3f} "
+          f"± {df_['independent_std']:.3f}; circular shift (13,-21) with Hann {df_['shift_hann_mean']:.3f} "
+          f"± {df_['shift_hann_std']:.3f}")
     print(f"Parseval rel err: {out['parseval_rel_err']:.1e}")
     print(f"on-bin sinusoid (5,3): argmax r={out['sinusoid']['argmax_r']} (expected {r0}), share in r0: "
           f"{out['sinusoid']['energy_share_r0']:.3f}, in r0±2: {out['sinusoid']['energy_share_r0pm2']:.6f}")
