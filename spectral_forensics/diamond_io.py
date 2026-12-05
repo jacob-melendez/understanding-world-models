@@ -164,7 +164,7 @@ def collect_real(game: str, n_seq: int, T: int = 500, seed0: int = 1000, epsilon
                 break
             k += 1
             seed, next_spare = next_spare, next_spare + 1
-            if k > 50:
+            if k >= 50:
                 raise RuntimeError(f"{game}: could not get a {T}-step episode after 50 seeds")
         real[i], acts[i] = out
         seeds.append(seed)
@@ -238,7 +238,10 @@ def pairing_check(game: str, real: np.ndarray, actions: np.ndarray, starts=(0, 5
     wa = np.concatenate([actions[:, s:s + L] for s in starts])
     n_act = num_actions(game)
     rng = np.random.default_rng(0)
-    conds = {"true": wa, "shift+1": np.roll(wa, 1, axis=1), "shift-1": np.roll(wa, -1, axis=1),
+    # shifted actions are edge-padded (not wrapped): shift+1 feeds a[t-5..t-2], shift-1 feeds a[t-3..t]
+    sp1 = np.concatenate([wa[:, :1], wa[:, :-1]], axis=1)
+    sm1 = np.concatenate([wa[:, 1:], wa[:, -1:]], axis=1)
+    conds = {"true": wa, "shift+1": sp1, "shift-1": sm1,
              "random": rng.integers(0, n_act, size=wa.shape)}
     out: dict = {"game": game, "n_windows": int(len(wr)), "L": L, "n_rep": n_rep}
     first = {k: [] for k in ("gen4_vs_real3", "gen4_vs_real4", "gen4_vs_real5")}
@@ -257,3 +260,27 @@ def pairing_check(game: str, real: np.ndarray, actions: np.ndarray, starts=(0, 5
     # baseline: how different consecutive real frames are at the same position
     out["real4_vs_real3"] = float(_mse(wr[:, ctx], wr[:, ctx - 1]).mean())
     return out
+
+
+def replay_events(game: str, seed: int, actions: np.ndarray) -> dict[str, np.ndarray]:
+    """Replay a recorded real episode (deterministic given seed and actions) and return per-step events aligned with
+    the frames: ``lives[t]`` (lives shown in frame t), ``reward[t]`` and ``life_loss[t]`` (reward / life loss incurred
+    on the transition into frame t; 0 for t = 0), plus the replayed ``frames`` [T,64,64,3]. No torch needed."""
+    env = make_env(game)
+    T = len(actions)
+    frames = np.empty((T, 64, 64, 3), dtype=np.uint8)
+    lives = np.zeros(T, dtype=np.int64)
+    reward = np.zeros(T, dtype=np.float64)
+    life_loss = np.zeros(T, dtype=bool)
+    try:
+        frames[0], _ = env.reset(seed=int(seed))
+        lives[0] = env.unwrapped.ale.lives()
+        for t in range(1, T):
+            frames[t], r, term, trunc, info = env.step(int(actions[t - 1]))
+            if term or trunc:
+                raise RuntimeError(f"{game} seed {seed}: episode ended at step {t} during replay")
+            reward[t], life_loss[t] = r, bool(info["life_loss"])
+            lives[t] = env.unwrapped.ale.lives()
+    finally:
+        env.close()
+    return {"lives": lives, "reward": reward, "life_loss": life_loss, "frames": frames}

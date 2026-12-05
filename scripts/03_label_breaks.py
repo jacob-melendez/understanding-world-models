@@ -32,7 +32,6 @@ def contact_sheet(real: np.ndarray, gen: np.ndarray, step: int, brk: float, titl
     img = Image.new("RGB", (W, H), (255, 255, 255))
     d = ImageDraw.Draw(img)
     d.text((GAP, 0), title, fill=(0, 0, 0))
-    bcol = None if not np.isfinite(brk) else int(brk) // step  # first tile at or after... (tile containing break)
     for j, t in enumerate(ts):
         x = GAP + j * (TILE + GAP)
         img.paste(Image.fromarray(real[t]), (x, LABEL_H + GAP))
@@ -42,7 +41,7 @@ def contact_sheet(real: np.ndarray, gen: np.ndarray, step: int, brk: float, titl
         if after:  # red frame around generated tiles at/after the auto break
             y0 = LABEL_H + 2 * GAP + TILE
             d.rectangle([x - 1, y0 - 1, x + TILE, y0 + TILE], outline=(220, 0, 0))
-    if bcol is not None:  # vertical marker at the exact break position
+    if np.isfinite(brk):  # vertical marker at the exact break position
         xb = GAP + int(round(brk / step * (TILE + GAP)))
         d.line([(xb - 1, LABEL_H), (xb - 1, LABEL_H + 2 * (TILE + GAP))], fill=(220, 0, 0), width=2)
     return img
@@ -59,6 +58,7 @@ def main() -> None:
 
     lab_path = args.results / "break_labels.csv"
     manual: dict[tuple[str, int], float] = {}
+    old = pd.DataFrame(columns=["game", "seq", "auto_break", "manual_break"])
     if lab_path.exists():
         old = pd.read_csv(lab_path)
         for r in old.itertuples():
@@ -90,6 +90,11 @@ def main() -> None:
               f"median {sub.auto_break.median()}", flush=True)
 
     out = pd.DataFrame(rows, columns=["game", "seq", "auto_break", "manual_break"])
+    # keep rows (incl. hand labels) of games not processed in this run
+    kept = old[~old.game.isin(out.game.unique())]
+    out = pd.concat([kept, out], ignore_index=True) if len(kept) else out
+    out["_g"] = out.game.map({g: i for i, g in enumerate(GAMES)}).fillna(len(GAMES))
+    out = out.sort_values(["_g", "seq"]).drop(columns="_g").reset_index(drop=True)
     out["auto_break"] = out["auto_break"].astype("Int64")
     out["manual_break"] = pd.to_numeric(out["manual_break"]).astype("Int64")
     out.to_csv(lab_path, index=False)

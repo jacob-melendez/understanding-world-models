@@ -60,7 +60,7 @@ def main() -> None:
                         s.set_edgecolor("tab:green"), s.set_linewidth(1.5)
     fig.suptitle("Paired rollouts: real emulator vs DIAMOND (open loop, same actions); green = context frames",
                  fontsize=8)
-    fig.tight_layout(pad=0.2)
+    fig.tight_layout(pad=0.2, rect=(0, 0, 1, 0.965))
     args.fig.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.fig, dpi=150)
     print("wrote", args.fig, args.json)
