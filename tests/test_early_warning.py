@@ -182,3 +182,43 @@ def test_lead_times_default_metrics_and_flicker_fallback():
 def test_metric_direction_contract():
     assert METRIC_DIRECTION["ssim"] == -1 and METRIC_DIRECTION["drift"] == 1
     assert BASELINE_STEPS == (5, 25)
+
+
+def test_lead_times_review_edge_cases():
+    m = _synthetic()
+    # gaps in t: auto_break fallback must use t, not row positions
+    m2 = m[~((m.seq == 0) & m.t.isin(range(10, 20)))]
+    out = lead_times(m2, None, ["ssim"])
+    assert out[out.seq == 0].break_step.iloc[0] == 40
+    # unsorted rows give the same result
+    out_s = lead_times(m.sample(frac=1, random_state=0), None, ["drift"])
+    assert out_s.sort_values(["seq"]).cross_step.tolist()[:2] == [30, 45]
+    # duplicate label rows raise; NaN seq rows are ignored; unmatched labels warn
+    dup = pd.DataFrame({"game": ["Pong", "Pong"], "seq": [0, 0], "auto_break": [40, 41], "manual_break": [nan, nan]})
+    with pytest.raises(ValueError):
+        lead_times(m, dup, ["drift"])
+    lab = pd.DataFrame({"game": ["Pong", "Pong"], "seq": [0, nan], "auto_break": [40, 1], "manual_break": [nan, nan]})
+    with pytest.warns(UserWarning):
+        out = lead_times(m, lab, ["drift"])
+    assert out[out.seq == 1].break_step.iloc[0] == 50
+    # negative / duplicate t raise
+    bad = m.copy()
+    bad.loc[bad.index[0], "t"] = -1
+    with pytest.raises(ValueError):
+        lead_times(bad, None, ["drift"])
+    with pytest.raises(ValueError):
+        crossing_step(np.zeros((3, 10)), 0, 1, 1)
+
+
+def test_flicker_search_starts_at_first_defined_step():
+    from spectral_forensics.early_warning import baseline_start
+    m = _synthetic()
+    m["flicker_gen"] = np.where(m.t < 31, nan, 0.1 + 0.001 * np.sin(m.t))
+    assert baseline_start(m, "flicker_gen") == 31
+    assert baseline_start(m, "drift") == 5
+    # a jump at 33 in one of 3 seqs inflates the pooled baseline σ, so test with a short 6-step spike in a long series
+    m.loc[(m.seq == 0) & (m.t >= 33) & (m.t < 39), "flicker_gen"] = 0.9
+    mu, sd = baseline_stats(m, "flicker_gen")
+    assert 0.1 < mu < 0.9
+    out = lead_times(m, None, ["flicker_gen"], k=1.5)
+    assert out[out.seq == 0].cross_step.iloc[0] == 33  # searched from t = 31, not after the baseline window

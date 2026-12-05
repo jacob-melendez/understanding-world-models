@@ -83,6 +83,8 @@ def mean_spectra(rollouts: list[tuple[np.ndarray, np.ndarray]], ctx: int = 4) ->
     """
     if len(rollouts) == 0:
         raise ValueError("need at least one rollout")
+    if ctx < 0:
+        raise ValueError(f"ctx must be >= 0, got {ctx}")
     T_max = max(np.asarray(r).shape[0] for r, _ in rollouts)
     H, W = np.asarray(rollouts[0][0]).shape[1:3]
     log_acc = {"real": np.zeros((H, W)), "gen": np.zeros((H, W))}

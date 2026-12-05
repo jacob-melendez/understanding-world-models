@@ -14,6 +14,8 @@ in any sequence; see :func:`baseline_stats`.
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
@@ -32,6 +34,8 @@ LEAD_COLUMNS = ["game", "seq", "metric", "k", "break_step", "cross_step", "lead"
 def _first_run(cond: np.ndarray, persist: int, start: int) -> float:
     """First t ≥ start with cond[t:t+persist] all True (full window only); NaN if none."""
     cond = np.asarray(cond, dtype=bool)
+    if cond.ndim != 1:
+        raise ValueError(f"expected a 1-D series, got shape {cond.shape}")
     n = cond.size
     persist = max(int(persist), 1)
     start = max(int(start), 0)
@@ -88,11 +92,14 @@ def baseline_stats(df: pd.DataFrame, metric: str, steps: tuple[int, int] = BASEL
     return float(np.mean(v)), float(max(np.std(v), 1e-12))
 
 
-def baseline_end(df: pd.DataFrame, metric: str, steps: tuple[int, int] = BASELINE_STEPS) -> int:
-    """Last step of the baseline window actually used by baseline_stats (helper, not in the contract)."""
-    vals = _baseline_window(df, metric, steps)
-    t = df.loc[vals.index, "t"].to_numpy()
-    return int(t.max()) if t.size else int(steps[1])
+def baseline_start(df: pd.DataFrame, metric: str, steps: tuple[int, int] = BASELINE_STEPS) -> int:
+    """First step of the baseline window actually used by baseline_stats (helper, not in the contract)."""
+    t = df["t"].to_numpy()
+    vals = pd.to_numeric(df[metric], errors="coerce").to_numpy(dtype=np.float64)
+    sel = (t >= steps[0]) & (t <= steps[1])
+    if np.isfinite(vals[sel]).any() or not np.isfinite(vals).any():
+        return int(steps[0])
+    return max(int(t[np.isfinite(vals)].min()), int(steps[0]))
 
 
 def crossing_step(x: np.ndarray, mu: float, sigma: float, direction: int, k: float = K_DEFAULT,
@@ -101,6 +108,8 @@ def crossing_step(x: np.ndarray, mu: float, sigma: float, direction: int, k: flo
     if direction not in (1, -1):
         raise ValueError(f"direction must be +1 or -1, got {direction}")
     x = np.asarray(x, dtype=np.float64)
+    if x.ndim != 1:
+        raise ValueError(f"expected a 1-D series, got shape {x.shape}")
     if not (np.isfinite(mu) and np.isfinite(sigma)):
         return float("nan")
     with np.errstate(invalid="ignore"):
@@ -127,8 +136,12 @@ def lead_times(metrics: pd.DataFrame, labels: pd.DataFrame, metric_names: list[s
     * One row per (game, seq, metric) for every (game, seq) present in ``metrics``. A sequence with no row in
       ``labels`` gets its break from ``auto_break(ssim)`` if an ``ssim`` column exists, else NaN.
     * ``lead`` is NaN if either the break or the crossing is missing (never breaks / never crosses).
-    * Crossing search starts at step 4 (the first generated frame), or after the baseline window for metrics
-      that needed the baseline fallback (flicker).
+    * Crossing search starts at step 4 (the first generated frame); for metrics that needed the baseline fallback
+      (flicker, first defined at t = 31) it starts at the first defined step, so the search overlaps the baseline
+      window exactly as it does for the other metrics.
+    * Labels must have unique (game, seq) keys; label rows with a missing seq are ignored; a warning is issued when
+      labels are given but some (game, seq) of ``metrics`` has no label row. Each sequence must have unique,
+      non-negative t.
     """
     if metric_names is None:
         metric_names = [m for m in METRIC_DIRECTION if m in metrics.columns]
@@ -141,31 +154,47 @@ def lead_times(metrics: pd.DataFrame, labels: pd.DataFrame, metric_names: list[s
     lab = {}
     if labels is not None and len(labels):
         for _, row in labels.iterrows():
-            lab[(str(row["game"]), int(row["seq"]))] = row
+            sq = pd.to_numeric(pd.Series([row["seq"]]), errors="coerce").iloc[0]
+            if pd.isna(sq):
+                continue
+            key = (str(row["game"]), int(sq))
+            if key in lab:
+                raise ValueError(f"duplicate label rows for {key}")
+            lab[key] = row
 
     rows = []
+    unmatched = []
     for game, gdf in metrics.groupby("game", sort=True):
         base = {}
         for m in metric_names:
             mu, sd = baseline_stats(gdf, m)
-            t_end = baseline_end(gdf, m)
-            start = 4 if t_end <= BASELINE_STEPS[1] else t_end + 1
-            base[m] = (mu, sd, start)
+            base[m] = (mu, sd, max(4, baseline_start(gdf, m)))
         for seq, sdf in gdf.groupby("seq", sort=True):
-            sdf = sdf.sort_values("t")
+            t = sdf["t"].to_numpy(dtype=np.int64)
+            if t.size == 0:
+                continue
+            if t.min() < 0 or np.unique(t).size != t.size:
+                raise ValueError(f"({game}, {seq}): t must be unique and non-negative")
+            T = int(t.max()) + 1
+
+            def series(col):
+                # Indexed by t so that missing or unsorted rows cannot shift positions.
+                x = np.full(T, np.nan)
+                x[t] = pd.to_numeric(sdf[col], errors="coerce").to_numpy(dtype=np.float64)
+                return x
+
             key = (str(game), int(seq))
             if key in lab:
                 brk = _effective_break(lab[key])
-            elif "ssim" in sdf.columns:
-                brk = auto_break(sdf["ssim"].to_numpy(dtype=np.float64))
             else:
-                brk = float("nan")
-            # Index series by t so that a missing t cannot shift positions.
-            t = sdf["t"].to_numpy(dtype=np.int64)
+                if lab:
+                    unmatched.append(key)
+                brk = auto_break(series("ssim")) if "ssim" in sdf.columns else float("nan")
             for m in metric_names:
                 mu, sd, start = base[m]
-                x = np.full(int(t.max()) + 1, np.nan)
-                x[t] = sdf[m].to_numpy(dtype=np.float64)
-                cs = crossing_step(x, mu, sd, METRIC_DIRECTION[m], k=k, start=start)
+                cs = crossing_step(series(m), mu, sd, METRIC_DIRECTION[m], k=k, start=start)
                 rows.append((str(game), int(seq), m, float(k), brk, cs, brk - cs))
+    if unmatched:
+        warnings.warn(f"{len(unmatched)} (game, seq) pairs have no label row; using auto_break(ssim) for them, "
+                      f"e.g. {unmatched[:3]}", stacklevel=2)
     return pd.DataFrame(rows, columns=LEAD_COLUMNS)
