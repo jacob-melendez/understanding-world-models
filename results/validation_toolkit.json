@@ -1,0 +1,75 @@
+{
+  "n_images_per_curve": 200,
+  "fit_range": [
+    2,
+    24
+  ],
+  "power_law": [
+    {
+      "alpha": 1,
+      "expected": -1,
+      "slope_hann": -0.9906190119553402,
+      "slope_rect": -0.9855680560663349
+    },
+    {
+      "alpha": 2,
+      "expected": -2,
+      "slope_hann": -2.021141351878703,
+      "slope_rect": -1.957285793008406
+    },
+    {
+      "alpha": 3,
+      "expected": -3,
+      "slope_hann": -3.081794780582459,
+      "slope_rect": -2.949596258581121
+    }
+  ],
+  "blur": [
+    {
+      "sigma": 0.7,
+      "max_abs_log_err_rect": 0.016357359648558705,
+      "max_abs_log_err_hann": 0.032075976988418575,
+      "r_max_compared": 32
+    },
+    {
+      "sigma": 1.5,
+      "max_abs_log_err_rect": 0.045457158871498794,
+      "max_abs_log_err_hann": 0.08844101732617805,
+      "r_max_compared": 17
+    }
+  ],
+  "shift": {
+    "shift": [
+      13,
+      -21
+    ],
+    "max_rel_change_rect": 3.9301129068219366e-16,
+    "max_rel_change_hann": 0.6930841737265457,
+    "drift_hann": 0.2391903536599806
+  },
+  "drift_floor": {
+    "independent_mean": 0.33761341624592944,
+    "independent_std": 0.09845368401541801,
+    "shift_hann_mean": 0.2479214122232969,
+    "shift_hann_std": 0.04573377306007034
+  },
+  "parseval_rel_err": 1.6372735297054696e-16,
+  "sinusoid": {
+    "k": [
+      5,
+      3
+    ],
+    "r0": 6,
+    "argmax_r": 6,
+    "energy_share_r0": 0.611111111111111,
+    "energy_share_r0pm2": 1.0
+  },
+  "leakage_offbin_k8.5": {
+    "far_fraction_rect": 0.06570228449624207,
+    "far_fraction_hann": 0.0003818588799327716
+  },
+  "flicker": {
+    "f0.5": 1.0,
+    "f0.05": 7.136878888156004e-07
+  }
+}
