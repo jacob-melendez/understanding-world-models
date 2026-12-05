@@ -1,0 +1,75 @@
+{
+  "blur+noise": {
+    "T": 200,
+    "n_seq": 10,
+    "censoring": "a missing auto_break (never broke within T) is set to T",
+    "n_censored": {
+      "none": 0,
+      "spectral": 0
+    },
+    "break_none_mean": 116.1,
+    "break_spectral_mean": 7.9,
+    "break_none_median": 117.0,
+    "break_spectral_median": 8.0,
+    "delta_break_mean": -108.2,
+    "delta_break_median": -109.0,
+    "wilcoxon_p_break": 0.001953125,
+    "n_improved": 0,
+    "n_unchanged": 0,
+    "n_worse": 10,
+    "mean_drift_none": 1.6768364744142334,
+    "mean_drift_spectral": 0.3190801983908926,
+    "delta_mean_drift_mean": -1.3577562760233408,
+    "wilcoxon_p_drift": 0.001953125,
+    "n_drift_lower": 10,
+    "mean_mse_none": 0.010782232100484188,
+    "mean_mse_spectral": 0.014800686622177466,
+    "delta_mean_mse_mean": 0.004018454521693277,
+    "wilcoxon_p_mse": 0.001953125,
+    "early_drift_none": 0.792807451915817,
+    "early_drift_spectral": 0.3640168099455607,
+    "wilcoxon_p_early_drift": 0.001953125
+  },
+  "blur+noise+semantic": {
+    "T": 200,
+    "n_seq": 10,
+    "censoring": "a missing auto_break (never broke within T) is set to T",
+    "n_censored": {
+      "none": 0,
+      "spectral": 0
+    },
+    "break_none_mean": 94.6,
+    "break_spectral_mean": 7.9,
+    "break_none_median": 91.5,
+    "break_spectral_median": 8.0,
+    "delta_break_mean": -86.7,
+    "delta_break_median": -84.5,
+    "wilcoxon_p_break": 0.001953125,
+    "n_improved": 0,
+    "n_unchanged": 0,
+    "n_worse": 10,
+    "mean_drift_none": 1.587456995631447,
+    "mean_drift_spectral": 0.315131639739806,
+    "delta_mean_drift_mean": -1.2723253558916412,
+    "wilcoxon_p_drift": 0.001953125,
+    "n_drift_lower": 10,
+    "mean_mse_none": 0.011858044651428793,
+    "mean_mse_spectral": 0.01611986147732173,
+    "delta_mean_mse_mean": 0.004261816825892939,
+    "wilcoxon_p_mse": 0.001953125,
+    "early_drift_none": 0.776793573082767,
+    "early_drift_spectral": 0.3621568065361752,
+    "wilcoxon_p_early_drift": 0.001953125
+  },
+  "filter_on_real": {
+    "ssim_mean": 0.8458039041737231,
+    "ssim_min": 0.7112281855911121,
+    "mse_mean": 0.00019363287147477454,
+    "gain_mean_by_band": {
+      "low": 0.9997985667533957,
+      "mid": 1.0229603326660142,
+      "high": 1.054344999807255
+    }
+  },
+  "toy_model": "gen[t] = clip(blur_0.35px(gen[t-1] + real[t]-real[t-1]) + N(0, 0.002^2)); semantic: p=0.03 offset"
+}
