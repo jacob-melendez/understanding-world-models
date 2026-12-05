@@ -296,7 +296,7 @@ def filter_cost_on_real(real: np.ndarray, P_ref: np.ndarray) -> dict:
 # ----------------------------------------------------------------------------------------------------------------------
 # Figure
 # ----------------------------------------------------------------------------------------------------------------------
-def plot(game: str, out_name: str = "fig5_correction", met=None, brk=None, gdf=None, T=None, title_note=""):
+def plot(game: str, out_name: str | None = None, met=None, brk=None, gdf=None, T=None, title_note=""):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -309,6 +309,7 @@ def plot(game: str, out_name: str = "fig5_correction", met=None, brk=None, gdf=N
     except Exception:
         pass
     g = game.lower()
+    out_name = out_name or ("fig5_correction" if g == "breakout" else f"fig5_correction_{g}")
     met = met if met is not None else pd.read_csv(RESULTS / f"correction_metrics_{g}.csv")
     brk = brk if brk is not None else pd.read_csv(RESULTS / f"correction_{g}.csv")
     if gdf is None and (RESULTS / f"correction_gain_{g}.csv").exists():
@@ -333,18 +334,24 @@ def plot(game: str, out_name: str = "fig5_correction", met=None, brk=None, gdf=N
     ax = axes[2]
     piv = brk.pivot(index="seq", columns="condition", values="auto_break")
     cens = piv.isna()
-    b = piv.fillna(T)
+    all_censored = bool(cens.to_numpy().all())
+    if all_censored:  # break step carries no information: show paired mean SSIM over t in [4, T) instead
+        b = met[met.t >= 4].groupby(["seq", "condition"])["ssim"].mean().unstack("condition")
+        ylab, ttl = "mean SSIM, $t\\in[4,T)$", f"(b) no auto break in any run (all censored at T={T});\npaired mean SSIM"
+    else:
+        b = piv.fillna(T)
+        ylab, ttl = "auto break step", "(b) paired break steps (▲ = censored at T)"
     for s in b.index:
         d = b.loc[s, "spectral"] - b.loc[s, "none"]
         c = "#2a9d47" if d > 0 else ("#c03030" if d < 0 else "0.5")
         ax.plot([0, 1], [b.loc[s, "none"], b.loc[s, "spectral"]], color=c, lw=1, alpha=0.8)
         for x, cond in enumerate(CONDITIONS):
             ax.scatter([x], [b.loc[s, cond]], color=colors[cond], s=18, zorder=3,
-                       marker="^" if cens.loc[s, cond] else "o")
+                       marker="^" if (cens.loc[s, cond] and not all_censored) else "o")
     ax.set_xticks([0, 1], CONDITIONS)
     ax.set_xlim(-0.3, 1.3)
-    ax.set_ylabel("auto break step")
-    ax.set_title("(b) paired break steps (▲ = censored at T)")
+    ax.set_ylabel(ylab)
+    ax.set_title(ttl, fontsize=9 if all_censored else None)
 
     ax = axes[3]
     for name, (lo, hi) in BANDS.items():
