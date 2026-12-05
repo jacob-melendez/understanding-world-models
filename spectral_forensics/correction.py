@@ -50,12 +50,9 @@ def _radial_power_local(frames: np.ndarray) -> np.ndarray:
 
 
 def _radial_power(frames: np.ndarray) -> np.ndarray:
-    try:
-        from .spectra import radial_power
+    from .spectra import radial_power
 
-        return radial_power(frames)
-    except NotImplementedError:  # S1 toolkit not merged yet
-        return _radial_power_local(frames)
+    return radial_power(frames)
 
 
 def radial_gain(P_ref: np.ndarray, P_gen: np.ndarray, gmin: float = 0.5, gmax: float = 2.0) -> np.ndarray:
