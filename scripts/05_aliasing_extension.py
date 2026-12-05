@@ -148,6 +148,10 @@ def main():
               f"corr(pred, true) {out['corr_pred_vs_true'][cond]:.3f}", flush=True)
 
     out["sinc"] = box_sinc(nu_grid).tolist()
+    above = nu_grid > 0.5
+    out["mean_contrast_above_nyquist"] = {c: float(np.mean(np.array(out["conditions"][c]["contrast"])[above]))
+                                          for c in out["conditions"]}
+    out["mean_contrast_above_nyquist"]["sinc"] = float(np.mean(box_sinc(nu_grid[above])))
     out["config"] = {
         "image_size": 32, "supersample": 4, "ctx": 4, "n_spokes": list(SPOKES), "train_nu_range": [0.0, 1.5],
         "n_train": args.n_train, "n_val": args.n_val, "epochs": args.epochs, "batch": 128, "lr_max": 2e-3,
@@ -158,7 +162,8 @@ def main():
         "contrast": "N-th angular-harmonic amplitude of the prediction / that of a static impulse frame",
         "corr_note": "corr_pred_vs_alias / corr_pred_vs_true use grid points with |nu_alias| < 0.45; "
                      "corr_pred_vs_alias_all uses all 61 points",
-        "runtime_s": None,
+        "runtime_s": None, "reused_cached_models": bool(args.reuse),
+        "train_seconds": {c: round(out["train_curve"][c]["seconds"], 1) for c in out["train_curve"]},
     }
     out["config"]["runtime_s"] = round(time.time() - t_start, 1)
     rpath = ROOT / "results" / ("aliasing_quick.json" if args.quick else "aliasing.json")
@@ -188,7 +193,7 @@ def make_figure(out, quick=False):
 
     # (a) predicted vs true rate
     ax1.plot(nu_f, nu_f, color="#bbbbbb", lw=1.2, ls=":", label=r"true $\nu$")
-    ax1.plot(nu_f, al_f, color="#222222", lw=1.2, ls="--", label=r"fold $\nu_{\rm alias}$")
+    ax1.plot(nu_f, al_f, color="#222222", lw=0.9, ls="--", label=r"fold $\nu_{\rm alias}$", zorder=5)
     for cond, mk in (("impulse", "o"), ("blur", "s")):
         r = out["conditions"][cond]
         ax1.errorbar(nu, r["pred_nu"], yerr=r["pred_nu_std"], fmt=mk, ms=3.2, lw=0.8, color=COL[cond],
@@ -217,7 +222,7 @@ def make_figure(out, quick=False):
     ax2.set_ylim(0, 1.15)
     ax2.set_xlabel(r"true rate $\nu$")
     ax2.set_ylabel("relative spoke contrast")
-    ax2.legend(loc="upper right", fontsize=6.5)
+    ax2.legend(loc="center right", fontsize=6.5, bbox_to_anchor=(1.0, 0.62))
     ax2.set_title("(b) spoke contrast in the prediction", loc="left", fontsize=8.5)
 
     # (c) example frames
