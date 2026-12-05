@@ -1,0 +1,18 @@
+# large / local
+data/
+third_party/
+.venv/
+*.pt
+__pycache__/
+*.egg-info/
+.pytest_cache/
+# LaTeX build products
+report/*.aux
+report/*.log
+report/*.out
+report/*.bbl
+report/*.blg
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz

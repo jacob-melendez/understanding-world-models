@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spectral_forensics"
+version = "0.1.0"
+description = "Spectral diagnostics for world-model rollouts (EE 102A final project)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas", "matplotlib", "scikit-image"]
+
+[project.optional-dependencies]
+torch = ["torch"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["spectral_forensics*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
