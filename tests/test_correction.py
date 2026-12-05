@@ -252,3 +252,11 @@ def test_local_radial_power_matches_toolkit_if_available():
     except NotImplementedError:
         pytest.skip("S1 toolkit not merged yet")
     np.testing.assert_allclose(_radial_power_local(x), P_tk, rtol=1e-8, atol=1e-14)
+
+
+def test_hook_rejects_out_of_contract_input():
+    hook = make_spectral_hook(np.ones(33) * 1e-3)
+    with pytest.raises(TypeError):
+        hook(np.zeros((1, 64, 64, 3), np.uint8))
+    with pytest.raises(ValueError):
+        hook(np.full((1, 64, 64, 3), -0.5, np.float32))  # [-1, 1] model space must be converted by the caller

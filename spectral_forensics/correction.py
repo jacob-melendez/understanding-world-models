@@ -110,9 +110,13 @@ def make_spectral_hook(P_ref: np.ndarray, gmin: float = 0.5, gmax: float = 2.0):
             import torch
 
             dev, dt = frames.device, frames.dtype
-            arr = frames.detach().cpu().numpy()
+            arr = frames.detach().cpu().float().numpy()
         else:
             arr = np.asarray(frames)
+        if not np.issubdtype(arr.dtype, np.floating):
+            raise TypeError(f"hook expects float frames in [0, 1], got dtype {arr.dtype}")
+        if arr.size and (arr.min() < -1e-3 or arr.max() > 1 + 1e-3):
+            raise ValueError(f"hook expects frames in [0, 1], got range [{arr.min():.3f}, {arr.max():.3f}]")
         P_gen = _radial_power(arr)  # [B, 33]
         g = radial_gain(P_ref, P_gen, gmin, gmax)
         hook.gains.append(g.copy())

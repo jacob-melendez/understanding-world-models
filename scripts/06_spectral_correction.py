@@ -56,12 +56,12 @@ def log(msg: str) -> None:
 def _cached(path: Path, fn, keys):
     if path.exists():
         z = np.load(path, allow_pickle=False)
-        log(f"loaded cache {path.relative_to(ROOT)}")
+        log(f"loaded cache {path.name}")
         return tuple(z[k] for k in keys)
     out = fn()
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(path, **dict(zip(keys, out)))
-    log(f"saved cache {path.relative_to(ROOT)}")
+    log(f"saved cache {path.name}")
     return out
 
 
@@ -80,8 +80,10 @@ def generate(args) -> dict:
         return real, actions, np.asarray(seeds)
 
     t0 = time.time()
-    ref_real, _, ref_seeds = _cached(CACHE / f"{tag}_ref_n{args.n_ref}.npz", ref, ["real", "actions", "seeds"])
-    real, actions, seeds = _cached(CACHE / f"{tag}_test_n{args.n_seq}.npz", test, ["real", "actions", "seeds"])
+    ref_real, _, ref_seeds = _cached(CACHE / f"{tag}_ref_n{args.n_ref}_s{args.ref_seed0}.npz", ref,
+                                     ["real", "actions", "seeds"])
+    real, actions, seeds = _cached(CACHE / f"{tag}_test_n{args.n_seq}_s{args.seed0}.npz", test,
+                                   ["real", "actions", "seeds"])
     overlap = set(ref_seeds.tolist()) & set(seeds.tolist())
     assert not overlap, f"reference/test seed overlap: {overlap}"
     log(f"real data ready ({time.time() - t0:.0f}s): ref seeds {ref_seeds.tolist()}, test seeds {seeds.tolist()}")
@@ -91,7 +93,10 @@ def generate(args) -> dict:
 
     gens, gains, runtimes = {}, None, {}
     for cond in CONDITIONS:
-        path = CACHE / f"{tag}_gen_{cond}_n{args.n_seq}_s{args.torch_seed}.npz"
+        key = f"{tag}_gen_{cond}_n{args.n_seq}_s{args.seed0}_ts{args.torch_seed}"
+        if cond == "spectral":
+            key += f"_ref{args.n_ref}s{args.ref_seed0}_g{args.gmin:g}-{args.gmax:g}"
+        path = CACHE / f"{key}.npz"
         hook = make_spectral_hook(P_ref, args.gmin, args.gmax) if cond == "spectral" else None
         if path.exists():
             z = np.load(path)
@@ -99,7 +104,7 @@ def generate(args) -> dict:
             if cond == "spectral":
                 gains = z["gains"]
             runtimes[cond] = float(z["runtime_s"])
-            log(f"loaded cache {path.relative_to(ROOT)}")
+            log(f"loaded cache {path.name}")
             continue
         log(f"rolling out DIAMOND, condition={cond}, B={len(real)}, T={T}")
         t0 = time.time()
@@ -107,9 +112,12 @@ def generate(args) -> dict:
             game, real, actions, ctx=4, post_step_hook=hook, seed=args.torch_seed, device=args.device
         )
         rt = time.time() - t0
-        g = np.stack(hook.gains, axis=1) if hook is not None else np.zeros((0,))  # [B, T-ctx, 33]
+        # all per-frame gains actually applied, [n_frames, 33] (robust to the rollout chunking the batch)
+        g = np.concatenate(hook.gains, axis=0) if hook is not None else np.zeros((0, 33))
         if hook is not None:
-            assert len(hook.gains) == T - 4, f"hook called {len(hook.gains)} times, expected {T - 4}"
+            n_exp = len(real) * (T - 4)
+            if len(g) != n_exp:
+                log(f"WARNING: hook saw {len(g)} frames, expected {n_exp}")
             gains = g
         np.savez_compressed(path, gen=gen, gains=g, runtime_s=rt)
         gens[cond] = gen
@@ -153,21 +161,82 @@ def analyse(game: str, real, gens, seeds, T: int, P_ref, gains, extra: dict) -> 
     log(f"wrote results/correction_{game.lower()}.csv and correction_metrics_{game.lower()}.csv")
 
     if gains is not None and np.size(gains):
-        g = np.asarray(gains)  # [B, T-ctx, 33]
-        gdf = pd.DataFrame(dict(r=np.arange(33), gain_mean=g.mean(axis=(0, 1)),
-                                gain_q25=np.quantile(g, 0.25, axis=(0, 1)), gain_q75=np.quantile(g, 0.75, axis=(0, 1)),
-                                frac_clipped_hi=(g >= 2.0 - 1e-12).mean(axis=(0, 1)),
-                                frac_clipped_lo=(g <= 0.5 + 1e-12).mean(axis=(0, 1)), P_ref=P_ref))
+        g = np.asarray(gains).reshape(-1, 33)  # [n_frames, 33]
+        gdf = pd.DataFrame(dict(r=np.arange(33), gain_mean=g.mean(axis=0),
+                                gain_q25=np.quantile(g, 0.25, axis=0), gain_q75=np.quantile(g, 0.75, axis=0),
+                                frac_clipped_hi=(g >= extra.get("gmax", 2.0) - 1e-12).mean(axis=0),
+                                frac_clipped_lo=(g <= extra.get("gmin", 0.5) + 1e-12).mean(axis=0), P_ref=P_ref))
         gdf.to_csv(RESULTS / f"correction_gain_{game.lower()}.csv", index=False, float_format="%.6g")
 
     summary = summarise(brk, met, T)
     # Cost of the filter itself: apply the hook once to real test frames (t >= 4) and measure SSIM / MSE to the original.
     summary["filter_on_real"] = filter_cost_on_real(real, P_ref)
+    summary["filter_only_control"] = filter_only_control(game, real, P_ref, T, extra.get("gmin", 0.5),
+                                                         extra.get("gmax", 2.0))
+    summary["drift_floor_Pref_vs_real"] = drift_floor(real, P_ref)
+    summary["note"] = ("drift is a manipulation check, not an outcome: the hook pushes each frame's spectrum toward "
+                       "P_ref ~ P_real by construction. The stable horizon (auto_break on SSIM) and MSE are the outcomes.")
     summary.update(extra)
-    with open(RESULTS / f"correction_summary_{game.lower()}.json", "w") as f:
-        json.dump(summary, f, indent=2, default=float)
+    write_json(RESULTS / f"correction_summary_{game.lower()}.json", summary)
     log(json.dumps({k: v for k, v in summary.items() if k != "per_seq"}, indent=1, default=float))
     return summary
+
+
+def _clean(o):
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, (float, np.floating)):
+        return None if not np.isfinite(o) else float(o)
+    if isinstance(o, np.integer):
+        return int(o)
+    return o
+
+
+def write_json(path: Path, obj) -> None:
+    with open(path, "w") as f:
+        json.dump(_clean(obj), f, indent=2)
+
+
+def drift_floor(real: np.ndarray, P_ref: np.ndarray) -> float:
+    """mean over test frames t >= 4 of drift(P_ref, P_real(t)): roughly the lowest drift a perfect P_ref-matcher gets."""
+    from spectral_forensics.spectra import spectral_drift
+
+    P = _radial_power(real[:, 4:].reshape(-1, *real.shape[-3:]))
+    return float(spectral_drift(np.broadcast_to(P_ref, P.shape), P).mean())
+
+
+def filter_only_control(game: str, real: np.ndarray, P_ref, T: int, gmin: float, gmax: float) -> dict:
+    """Control that isolates the filter's own effect under feedback: a *perfect* world model that knows the true
+    frame-to-frame change, gen[t] = quantise(hook(gen[t-1] + real[t] - real[t-1])). Without the hook this reproduces
+    `real` exactly, so any degradation (and any auto_break) is caused by the filter alone."""
+    from spectral_forensics.early_warning import auto_break
+    from spectral_forensics.metrics import paired_metrics
+
+    x = real.astype(np.float64) / 255.0
+    hook = make_spectral_hook(P_ref, gmin, gmax)
+    gen = x.copy()
+    prev = x[:, 3]
+    for t in range(4, T):
+        nxt = np.clip(prev + x[:, t] - x[:, t - 1], 0, 1).astype(np.float32)
+        nxt = np.round(hook(nxt).astype(np.float64) * 255) / 255
+        gen[:, t] = nxt
+        prev = nxt
+    gen8 = np.round(gen * 255).astype(np.uint8)
+    brks, ssim, mse, bright = [], [], [], []
+    for i in range(len(real)):
+        df = paired_metrics(real[i], gen8[i], game, i)
+        brks.append(auto_break(df["ssim"].to_numpy()))
+        w = df[df.t >= 4]
+        ssim.append(w.ssim.mean())
+        mse.append(w.mse.mean())
+        bright.append(float(gen8[i, 4:].mean() / 255 - real[i, 4:].mean() / 255))
+    b = np.where(np.isnan(brks), T, brks)
+    return dict(description="perfect model (true frame deltas) + hook in the feedback loop, uint8 each step",
+                break_median=float(np.median(b)), break_mean=float(np.mean(b)),
+                n_censored=int(np.isnan(brks).sum()), ssim_mean=float(np.mean(ssim)), mse_mean=float(np.mean(mse)),
+                brightness_shift_mean=float(np.mean(bright)))
 
 
 def summarise(brk: pd.DataFrame, met: pd.DataFrame, T: int) -> dict:
@@ -185,7 +254,9 @@ def summarise(brk: pd.DataFrame, met: pd.DataFrame, T: int) -> dict:
     return dict(
         T=T,
         n_seq=int(len(piv)),
-        censoring="a missing auto_break (never broke within T) is set to T",
+        censoring=("a missing auto_break (never broke within T) is set to T; note auto_break can only fire at "
+                   "t <= T-10 (10-step persistence window), and Wilcoxon on censored data is approximate"),
+        n_nonzero_break_pairs=int((d != 0).sum()),
         n_censored={c: int(censored[c].sum()) for c in CONDITIONS},
         break_none_mean=float(b["none"].mean()), break_spectral_mean=float(b["spectral"].mean()),
         break_none_median=float(b["none"].median()), break_spectral_median=float(b["spectral"].median()),
@@ -210,13 +281,14 @@ def filter_cost_on_real(real: np.ndarray, P_ref: np.ndarray) -> dict:
 
     from spectral_forensics.correction import _radial_power as rp
 
-    x = real[:, 4:].reshape(-1, *real.shape[-3:]).astype(np.float64) / 255.0
+    allx = real[:, 4:].reshape(-1, *real.shape[-3:])
+    idx = np.linspace(0, len(allx) - 1, min(len(allx), 300)).astype(int)
+    x = allx[idx].astype(np.float64) / 255.0
     g = radial_gain(P_ref, rp(x))
     y = apply_radial_gain(x, g)
     yq = np.round(y * 255) / 255
     lum = lambda a: 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]  # noqa: E731
-    idx = np.linspace(0, len(x) - 1, min(len(x), 300)).astype(int)
-    ss = [structural_similarity(lum(x[i]), lum(yq[i]), data_range=1.0) for i in idx]
+    ss = [structural_similarity(lum(x[i]), lum(yq[i]), data_range=1.0) for i in range(len(x))]
     return dict(ssim_mean=float(np.mean(ss)), ssim_min=float(np.min(ss)), mse_mean=float(np.mean((yq - x) ** 2)),
                 gain_mean_by_band={k: float(g[:, lo:hi].mean()) for k, (lo, hi) in BANDS.items()})
 
@@ -255,7 +327,8 @@ def plot(game: str, out_name: str = "fig5_correction", met=None, brk=None, gdf=N
         ax.set_xlabel("step $t$")
         ax.set_ylabel(lab)
         ax.legend(frameon=False)
-    axes[0].set_title("(a) median, IQR band")
+    axes[0].set_title("(a) drift: median, IQR band")
+    axes[1].set_title("(a′) MSE: median, IQR band")
 
     ax = axes[2]
     piv = brk.pivot(index="seq", columns="condition", values="auto_break")
@@ -387,9 +460,11 @@ def synthetic(args) -> None:
         out[scen] = s
     out["filter_on_real"] = filter_cost_on_real(np.stack([toy_game(T, np.random.default_rng(1000 + i)) for i in range(n)]),
                                                 P_ref)
+    out["filter_only_control"] = filter_only_control(
+        "Synthetic", np.stack([toy_game(T, np.random.default_rng(1000 + i)) for i in range(n)]), P_ref, T,
+        args.gmin, args.gmax)
     out["toy_model"] = "gen[t] = clip(blur_0.35px(gen[t-1] + real[t]-real[t-1]) + N(0, 0.002^2)); semantic: p=0.03 offset"
-    with open(RESULTS / "correction_synthetic_summary.json", "w") as f:
-        json.dump(out, f, indent=2, default=float)
+    write_json(RESULTS / "correction_synthetic_summary.json", out)
     log(json.dumps(out, indent=1, default=float))
     plot("synthetic", "fig5_correction_synthetic", met=met[met.scenario == "blur+noise"],
          brk=brk[brk.scenario == "blur+noise"].drop(columns="scenario"), gdf=gdf, T=T,

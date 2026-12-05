@@ -2,7 +2,8 @@
   "blur+noise": {
     "T": 200,
     "n_seq": 10,
-    "censoring": "a missing auto_break (never broke within T) is set to T",
+    "censoring": "a missing auto_break (never broke within T) is set to T; note auto_break can only fire at t <= T-10 (10-step persistence window), and Wilcoxon on censored data is approximate",
+    "n_nonzero_break_pairs": 10,
     "n_censored": {
       "none": 0,
       "spectral": 0
@@ -33,7 +34,8 @@
   "blur+noise+semantic": {
     "T": 200,
     "n_seq": 10,
-    "censoring": "a missing auto_break (never broke within T) is set to T",
+    "censoring": "a missing auto_break (never broke within T) is set to T; note auto_break can only fire at t <= T-10 (10-step persistence window), and Wilcoxon on censored data is approximate",
+    "n_nonzero_break_pairs": 10,
     "n_censored": {
       "none": 0,
       "spectral": 0
@@ -64,12 +66,21 @@
   "filter_on_real": {
     "ssim_mean": 0.8458039041737231,
     "ssim_min": 0.7112281855911121,
-    "mse_mean": 0.00019363287147477454,
+    "mse_mean": 0.00018678342864923746,
     "gain_mean_by_band": {
-      "low": 0.9997985667533957,
-      "mid": 1.0229603326660142,
-      "high": 1.054344999807255
+      "low": 0.9992219880308582,
+      "mid": 1.0248105317076068,
+      "high": 1.0562332345662788
     }
+  },
+  "filter_only_control": {
+    "description": "perfect model (true frame deltas) + hook in the feedback loop, uint8 each step",
+    "break_median": 8.0,
+    "break_mean": 8.1,
+    "n_censored": 0,
+    "ssim_mean": 0.32662137472522834,
+    "mse_mean": 0.014659801761544078,
+    "brightness_shift_mean": 0.05670577247826214
   },
   "toy_model": "gen[t] = clip(blur_0.35px(gen[t-1] + real[t]-real[t-1]) + N(0, 0.002^2)); semantic: p=0.03 offset"
 }
