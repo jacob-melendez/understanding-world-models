@@ -29,8 +29,8 @@ first and the low band last (Pong: median step 9 vs.\ 26; Boxing: 10.5 vs.\ 19.5
 play. MSE and SSIM settle at or below the level of an unrelated real frame once trajectories diverge, but spectral drift rises above
 it (median 1.5 and 7.3 times chance in Breakout and Boxing). \textbf{RQ2:} against an object-tracking label for losing the
 controlled object, drift warns before MSE in 77\% of 31 broken rollouts ($p<10^{-3}$) and the high-band correlation in 71\%
-($p<10^{-4}$). The drift result is robust to the threshold, the label and the calibration; the high-band result is robust to the threshold
-and the break distance but not to the calibration. By the shift theorem drift cannot see
+($p<10^{-4}$). Varying the threshold, the label or the calibration one at a time leaves the drift result intact; the high-band result
+survives a change of threshold but not of calibration. By the shift theorem drift cannot see
 positional errors, and it is indeed uninformative in Pong. \textbf{RQ3:} a zero-phase filter that pushes each generated frame's
 spectrum back toward real statistics made rollouts worse. \textbf{Extension:} a CNN trained on an undersampled rotating wheel
 learns the folded (wagon-wheel) motion exactly; motion blur attenuates the aliased motion by $|\mathrm{sinc}|$ but does not

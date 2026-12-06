@@ -62,15 +62,17 @@ Breakout and Pong are too small to test on their own: drift is earlier than MSE 
 is earlier in 3 of 7 and later in 2, as the shift theorem below predicts.
 
 \paragraph{Robustness.}
-The drift advantage holds across every threshold, break distance, label and calibration we varied. The high-band
-advantage holds across thresholds, break distances and the chance-level SSIM label, but it is marginal under the all-object
-label and disappears under the baseline calibration.
+We varied one factor at a time from the primary setup. The drift advantage holds for every threshold, label and
+calibration we tried; the high-band advantage holds across thresholds and the chance-level SSIM label, but it is marginal
+under the all-object label and disappears under the baseline calibration. Combining two departures weakens drift too: with
+the all-object label \emph{and} the baseline calibration it is earlier than MSE in only 46\% of rollouts ($p=0.59$).
 \begin{itemize}
 \item \emph{Threshold.} At $\theta=0.25$ drift is earlier than MSE in 74\% of rollouts ($p=3\times10^{-5}$) and the high band
 in 61\% ($p=6\times10^{-5}$); at $\theta=0.75$ the figures are 77\% ($p=6\times10^{-4}$) and 61\% ($p=0.002$).
 Median leads fall as $\theta$ rises, fastest for SSIM and the low and mid bands (Fig.~\ref{fig:leads}b).
-\item \emph{Break distance.} With $d=3$, 6 or 8\,px instead of 4\,px (31, 29 and 29 broken rollouts), drift is earlier than MSE
-in 77--79\% of rollouts ($p\le2.3\times10^{-4}$) and the high band in 71--72\% ($p<10^{-4}$).
+\item \emph{Break distance.} The paired comparison uses only warning steps, so $d$ matters only through which rollouts count
+as broken. With $d=3$, 6 or 8\,px (31, 29 and 29 broken rollouts) drift is earlier than MSE in 77--79\% of rollouts
+($p\le2.3\times10^{-4}$) and the high band in 71--72\% ($p<10^{-4}$); only the absolute lead times change with $d$.
 \item \emph{Other labels.} With the all-object break (57 broken rollouts, mostly serves at $t\le25$) drift is earlier than MSE in
 75\% ($p<10^{-6}$); the high band is earlier in only 51\% ($p=0.04$). With the chance-level SSIM break of Section~\ref{sec:data} (30 rollouts) drift is earlier in 83\% and the
 high band in 77\% ($p<10^{-4}$ for both).
@@ -91,10 +93,11 @@ and leaves $|X[k_1,k_2]|^2$, hence $P(r)$ and $D(t)$, unchanged. Drift and the h
 most information (MSE 0.68, band correlations 0.62--0.64), with the temporal flicker error close behind (0.61). In \textbf{Breakout}, where the post-break frames
 are also blurred, SSIM separates best (0.95), followed by the mid-band correlation (0.87) and MSE (0.86); drift reaches 0.77. The two families are therefore
 complementary. Power-spectrum metrics detect \emph{degradation} (blur, fading) that pixel metrics confuse with ordinary
-divergence, while phase-sensitive metrics are needed for \emph{misplacement}. The band-limited correlation keeps phase within a band and is the most consistent early warning in Table~\ref{tab:leads}.
+divergence, while phase-sensitive metrics are needed for \emph{misplacement}. The high-band correlation keeps phase within a band and is the only metric in Table~\ref{tab:leads} that never warns later
+than MSE.
 Its advantage there is about timing, not separability. In Boxing the mid- and high-band correlation errors do not separate
-post-break from pre-break frames (AUROC 0.51 and 0.50), because they reach their chance level within about 15 steps, long
-before most breaks. The bottom row of Fig.~\ref{fig:leads}c, the tracker's own object-position error, is a reference rather
+post-break from pre-break frames (AUROC 0.51 and 0.50), because they saturate at about 80--90\% of their chance level within
+15--20 steps, long before most breaks. The bottom row of Fig.~\ref{fig:leads}c, the tracker's own object-position error, is a reference rather
 than a candidate warning metric, since the break label is derived from it.
 
 \paragraph{A floor on the open-loop horizon.}

@@ -91,11 +91,12 @@ break: the first step after which SSIM stays, for 10 steps, below the median SSI
 \emph{different} episodes at the same step (0.908, 0.925 and 0.835 for Breakout, Pong and Boxing; 2000 pairs each).
 Below this level a rollout is no closer to the truth than a realistic but unrelated frame. Under this rule 4/20
 Breakout, 6/20 Pong and 20/20 Boxing sequences break, with median break steps 302, 122 and 57
-(\texttt{results/break\_labels.csv}, column \texttt{auto\_break\_chance}). Two caveats apply. First, DIAMOND was trained with
+(\texttt{results/break\_labels.csv}, column \texttt{auto\_break\_chance}). One caveat applies: DIAMOND was trained with
 episodes cut at every lost life, so it never saw a Breakout life-loss transition, while 15 of our 20 real Breakout
-sequences lose at least one life (30 losses, logged in \texttt{results/rollout\_events.csv}). Second, contact sheets
-for all 60 sequences are provided for optional hand labelling. Because SSIM thresholds are tied to pixel similarity,
-which is also what several of our metrics measure, our labels are object-tracking breaks; the primary one is the controlled-object break defined below.
+sequences lose at least one life (30 losses, logged in \texttt{results/rollout\_events.csv}). Contact sheets for all 60 sequences are provided
+for optional hand labelling. Because SSIM-based labels are tied to pixel similarity, which several of our metrics also
+measure, our primary label is an object-tracking break (the controlled-object break defined below); the chance-level SSIM
+label is kept as a secondary check.
 
 \subsection{Object-tracking break labels}
 \label{sec:objbreaks}
@@ -145,7 +146,7 @@ Pong     & 20/20, 13 & 20/20, 13 & 20/20, 20.5 & 20/20, 28.5 \\
 Boxing   & 20/20, 18.5 & 20/20, 18.5 & 20/20, 22.5 & 20/20, 28.5 \\
 \bottomrule
 \end{tabular}
-\caption{Object-tracking breaks: sequences that break, and the median break step (\texttt{results/break\_labels.csv}).}
+\caption{Object-tracking breaks: sequences that break, and the median break step. Source: \texttt{results/break\_labels.csv}.}
 \label{tab:objbreaks}
 \end{table}
 

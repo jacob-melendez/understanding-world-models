@@ -18,12 +18,14 @@ Breakout, Pong and Boxing, with 64×64 frames.
     10.5 vs 19.5 (Wilcoxon p < 0.005).
   - Breakout blurs, Boxing fades, and Pong's spectrum stays stable.
   - Generated video is temporally *smoother* than real video.
-  - Once the trajectories diverge, MSE and SSIM settle at chance level. Spectral drift rises above it.
+  - Once the trajectories diverge, MSE and SSIM settle at or below chance level. Spectral drift rises above it in
+    Breakout and Boxing, but not in Pong, whose errors are positional.
   - There are no transposed-convolution upsampling peaks; DIAMOND upsamples by nearest-neighbour interpolation plus a conv.
 - **RQ2.** A rollout counts as broken when the world model loses the object the actions control.
   - Spectral drift warns before MSE in 77% of the 31 broken rollouts (p = 1.7e-4). The high-band correlation does so
     in 71% (p = 1.9e-5).
-  - This holds across thresholds, break distances, the other labels and the other calibration.
+  - Varying one factor at a time, the drift result holds across thresholds, the other labels and the other calibration.
+    The high-band result holds across thresholds but not under the baseline calibration.
   - The shift theorem explains where drift fails: it cannot see positional errors, so it is at chance level in Pong.
     It sees fading well (AUROC 0.92 in Boxing).
 - **RQ3.** The spectral correction made rollouts worse (SSIM 0.957 → 0.813 on Breakout, 0.951 → 0.739 on Pong).

@@ -56,5 +56,5 @@ rollouts. The advantage is clearest when failure means degradation, and it vanis
 the shift theorem hides from any power-spectrum metric. A spectral correction applied inside the loop did not help. The
 aliasing extension showed that a next-frame predictor trained on undersampled periodic motion must learn the folded motion,
 and that motion blur only attenuates it, by $|\mathrm{sinc}|$. Overall, power-spectrum and phase-sensitive metrics are
-complementary diagnostics for world-model rollouts, and the band-limited correlation, which keeps phase within a frequency
-band, is the most consistent single early warning we found.
+complementary diagnostics for world-model rollouts. Spectral drift was the most robust early warning we found, and the
+high-band correlation, which keeps phase within a frequency band, never warned later than MSE in the primary analysis.
