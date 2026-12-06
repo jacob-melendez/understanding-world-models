@@ -106,7 +106,7 @@ def test_object_break_rules():
     err9 = np.zeros(T)
     err9[20:29] = 5.0                                  # 9 steps only: no break
     assert np.isnan(object_break(mk_tracks(T, {"ball": (on, on, err9)}), d=4)[0])
-    # missing in gen counts as failure; absent in real is skipped (resets nothing, never fails)
+    # missing in gen counts as failure; an object absent in real never fails
     pg = on.copy()
     pg[30:45] = False
     assert object_break(mk_tracks(T, {"ball": (on, pg, np.zeros(T))}), d=4)[0] == 30.0
@@ -136,6 +136,34 @@ def test_acquisition_gate():
     err2 = err.copy()
     err2[4:8] = 1.0                                    # matched for a while, then lost
     assert object_break(mk_tracks(T, {"ball": (pr, on, err2)}), d=4, require_acquire=True)[0] == 8.0
+    # a chance crossing (1-2 matched steps) of two different trajectories does not count as acquisition
+    err3 = err.copy()
+    err3[20:22] = 1.0
+    assert np.isnan(object_break(mk_tracks(T, {"ball": (pr, on, err3)}), d=4, require_acquire=True)[0])
+
+
+def test_blind_steps_are_neutral():
+    T = 60
+    on = np.ones(T, bool)
+    err = np.zeros(T)
+    err[20:26] = 9.0                       # 6 failing steps
+    err[28:32] = 9.0                       # 4 more after a 2-step real absence (ball merged with paddle)
+    pr = on.copy()
+    pr[26:28] = False
+    paddle = (on, on, np.zeros(T))         # a matched object does not stop the neutral steps
+    tr = mk_tracks(T, {"ball": (pr, on, err), "paddle": paddle})
+    assert object_break(tr, d=4)[0] == 20.0
+    pr2 = on.copy()
+    pr2[26:30] = False                     # 4 blind steps > BLIND_MAX: the run resets
+    err4 = np.zeros(T)
+    err4[20:26] = 9.0
+    err4[30:34] = 9.0
+    assert np.isnan(object_break(mk_tracks(T, {"ball": (pr2, on, err4), "paddle": paddle}), d=4)[0])
+    # a matched step (no blindness) resets the run
+    err5 = np.zeros(T)
+    err5[20:26] = 9.0
+    err5[27:31] = 9.0
+    assert np.isnan(object_break(mk_tracks(T, {"ball": (on, on, err5)}), d=4)[0])
 
 
 # ---------- hand-picked real frames (skipped without the rollout data) ----------

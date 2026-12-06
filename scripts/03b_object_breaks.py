@@ -107,16 +107,43 @@ def validate_real(tracks: pd.DataFrame, game: str) -> dict:
 
 
 def early_errors(tracks: pd.DataFrame) -> dict:
+    """Errors over t in EARLY, per object: quantiles of err_px where both videos detect the object, and the fraction of
+    real-present frames where gen misses it."""
     s = tracks[(tracks.t >= EARLY[0]) & (tracks.t <= EARLY[1])]
     out = {}
     for name, g in s.groupby("obj"):
         e = g.err_px.dropna().to_numpy()
-        miss = ((g.present_real > 0) & (g.present_gen == 0)).mean()
+        inreal = g[g.present_real > 0]
         out[name] = dict(n=int(len(e)), p50=float(np.median(e)), p90=float(np.quantile(e, 0.9)),
-                         p99=float(np.quantile(e, 0.99)), frac_gt4=float(np.mean(e > 4)), frac_missing_in_gen=float(miss))
-    e = s.err_px.dropna().to_numpy()
-    out["_all"] = dict(n=int(len(e)), p50=float(np.median(e)), p90=float(np.quantile(e, 0.9)),
-                       p99=float(np.quantile(e, 0.99)), frac_gt4=float(np.mean(e > 4)))
+                         p99=float(np.quantile(e, 0.99)), frac_gt4=float(np.mean(e > 4)),
+                         frac_missing_in_gen_given_real=float((inreal.present_gen == 0).mean()) if len(inreal) else None)
+    return out
+
+
+def audit_gen_misses(tracks: pd.DataFrame, game: str, rollouts: Path) -> dict:
+    """Could a 'missing in gen' be a tracker miss? Re-detect gen frames where the object is present in real but missing in
+    gen with a deliberately loose detector (tracking.loosen, alpha_min 0.12). Count how often it finds a blob within
+    D_PRIMARY px of the real centroid (would-be false failures) and how often it finds one elsewhere."""
+    from spectral_forensics.tracking import detect_all, loosen
+    loose = loosen(GAME_SPECS[game])
+    out = {}
+    miss = tracks[(tracks.present_real > 0) & (tracks.present_gen == 0)]
+    gens = {}
+    for name in GAME_SPECS[game].objects:
+        m = miss[miss.obj == name]
+        near = far = 0
+        for r in m.itertuples():
+            if r.seq not in gens:
+                gens[r.seq] = np.load(rollouts / game / f"seq_{int(r.seq):02d}.npz")["gen"]
+            p, x, y, _ = detect_all(gens[r.seq][r.t], loose, alpha_min=0.12)[name]
+            if p and np.hypot(x - r.x_real, y - r.y_real) <= D_PRIMARY:
+                near += 1
+            elif p:
+                far += 1
+        n_real = int((tracks[tracks.obj == name].present_real > 0).sum())
+        out[name] = dict(n_missing_in_gen=int(len(m)), n_real_present=n_real, loose_found_within_d=near,
+                         loose_found_elsewhere=far,
+                         frac_of_misses_within_d=near / len(m) if len(m) else None)
     return out
 
 
@@ -192,6 +219,7 @@ def main() -> None:
 
         val = validate_real(tracks, game)
         early = early_errors(tracks)
+        gen_audit = audit_gen_misses(tracks, game, args.rollouts)
         ll = events[(events.game == game) & (events.life_loss == 1)]
         brk_rows = []
         for seq, s in tracks.groupby("seq"):
@@ -209,8 +237,8 @@ def main() -> None:
             if game == "Breakout" and np.isfinite(b):
                 lt = ll[ll.seq == seq].t.to_numpy()
                 row["near_life_loss"] = bool(np.any(np.abs(lt - b) <= LIFE_WINDOW))
-            else:
-                row["near_life_loss"] = pd.NA if not np.isfinite(b) else False
+            else:  # no life-loss events exist for Pong/Boxing, or no break
+                row["near_life_loss"] = pd.NA
             brk_rows.append(row)
         br = pd.DataFrame(brk_rows)
         new_rows.append(br)
@@ -237,9 +265,10 @@ def main() -> None:
                 np.any(np.abs(ll[ll.seq == q].t.to_numpy() - b) <= LIFE_WINDOW)
                 for q, b in zip(br.seq[nba], br.object_break_acq[nba])))
             summ["n_seq_with_life_loss"] = int(ll.seq.nunique())
-        validation[game] = dict(real_validation=val, early_error_px=early, breaks=summ)
+        validation[game] = dict(real_validation=val, early_error_px=early, gen_miss_audit=gen_audit, breaks=summ)
         print(f"[{game}] real detection:", {k: round(v["detection_rate_excl_legit"], 3) for k, v in val.items()},
-              "| early err p99:", {k: round(v["p99"], 2) for k, v in early.items()},
+              "| early err p90:", {k: round(v["p90"], 2) for k, v in early.items()},
+              "| gen-miss audit (within d):", {k: v["loose_found_within_d"] for k, v in gen_audit.items()},
               "| breaks:", {k: (v["n_break"], v["median"]) for k, v in summ.items() if k.startswith(("d", "acq"))},
               flush=True)
 

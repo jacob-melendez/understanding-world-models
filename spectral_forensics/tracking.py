@@ -18,7 +18,8 @@ Method, per game and object:
 
 Break rule (``object_break``): first t ≥ start such that, for ``persist`` consecutive steps, some key object is present in
 real and (a) present in gen with centroid error > d px or (b) missing in gen. Objects absent in real are skipped at that step
-(ball out of play, ball inside the brick wall, paddle behind a wall).
+(ball out of play, ball inside the brick wall, paddle behind a wall): if the object that was failing is briefly absent in real
+(≤ BLIND_MAX steps), the step is neutral, so it neither counts toward nor resets the run.
 """
 from __future__ import annotations
 
@@ -78,13 +79,14 @@ def blend_alpha(frame: np.ndarray, color, bg) -> tuple[np.ndarray, np.ndarray]:
     return alpha, resid
 
 
-def object_masks(frame: np.ndarray, spec: GameSpec) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+def object_masks(frame: np.ndarray, spec: GameSpec, alpha_min: float = ALPHA_MIN
+                 ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """For a full frame [H, W, 3]: {obj: (mask [H, W] bool, weight α clipped to [0, 1])}, with nearest-colour assignment
     among the game's object colours and each object's region and tolerance applied."""
     colors = list(dict.fromkeys(o.color for o in spec.objects.values()))
     al, rs = zip(*(blend_alpha(frame, c, spec.bg) for c in colors))
     al, rs = np.stack(al), np.stack(rs)
-    rs_valid = np.where(al >= ALPHA_MIN, rs, np.inf)
+    rs_valid = np.where(al >= alpha_min, rs, np.inf)
     best = np.argmin(rs_valid, axis=0)
     out = {}
     H, W = frame.shape[:2]
@@ -92,7 +94,7 @@ def object_masks(frame: np.ndarray, spec: GameSpec) -> dict[str, tuple[np.ndarra
         ci = colors.index(o.color)
         y0, y1, x0, x1 = o.region
         inreg = np.zeros((H, W), dtype=bool)
-        inreg[y0:y1, x0:x1] = True
+        inreg[max(y0, 0):y1, max(x0, 0):x1] = True
         mask = inreg & (best == ci) & np.isfinite(rs_valid[ci]) & (rs[ci] <= o.tol)
         out[name] = (mask, np.clip(al[ci], 0.0, 1.0))
     return out
@@ -115,9 +117,19 @@ def pick_blob(mask: np.ndarray, weight: np.ndarray, area: tuple[float, float]) -
     return True, float((xs * ww).sum() / ww.sum()), float((ys * ww).sum() / ww.sum()), float(ww.sum())
 
 
-def detect_all(frame: np.ndarray, spec: GameSpec) -> dict[str, tuple[bool, float, float, float]]:
+def loosen(spec: GameSpec, pad: int = 3, tol_mult: float = 1.5, area_mult: float = 2.0) -> GameSpec:
+    """A deliberately permissive version of a game spec (regions padded, colour tolerance and area limits widened), used
+    only to audit the tracker's misses in generated frames (see scripts/03b_object_breaks.py)."""
+    objs = {n: ObjSpec(color=o.color, region=(o.region[0] - pad, o.region[1] + pad, o.region[2] - pad, o.region[3] + pad),
+                       area=(o.area[0] / area_mult, o.area[1] * area_mult), tol=o.tol * tol_mult)
+            for n, o in spec.objects.items()}
+    return GameSpec(bg=spec.bg, objects=objs)
+
+
+def detect_all(frame: np.ndarray, spec: GameSpec, alpha_min: float = ALPHA_MIN
+               ) -> dict[str, tuple[bool, float, float, float]]:
     """All objects of one frame [64, 64, 3] → {obj: (present, x, y, mass)}; x, y = NaN if absent."""
-    masks = object_masks(frame, spec)
+    masks = object_masks(frame, spec, alpha_min)
     return {name: pick_blob(*masks[name], spec.objects[name].area) for name in spec.objects}
 
 
@@ -144,54 +156,90 @@ def track_pair(real: np.ndarray, gen: np.ndarray, game: str, seq: int):
     return pd.concat(frames, ignore_index=True)
 
 
-REACQUIRE_GAP = 3  # real absence of ≥ this many steps (ball out of play / re-serve) resets acquisition
+REACQUIRE_GAP = 3   # real absence of ≥ this many steps (ball out of play / re-serve) resets acquisition
+ACQUIRE_STEPS = 3   # consecutive matched steps (within d) needed to count an object as acquired
+BLIND_MAX = 3       # a failing object briefly absent in real is neutral for at most this many consecutive steps
 
 
-def failure_matrix(tracks, d: float, require_acquire: bool = False) -> tuple[np.ndarray, list[str]]:
-    """tracks: DataFrame of one (game, seq). Returns fail [n_obj, T] (bool) and object names. An object fails at t if it is
-    present in real and either missing in gen or off by more than d px; it never fails when absent in real.
-
-    require_acquire=True: an object can only fail after it has been *acquired*, i.e. present in both videos within d px at
-    some earlier-or-same step since it last (re-)entered play (a real absence of ≥ REACQUIRE_GAP steps resets this). This
-    discounts divergence that starts at an unpredictable spawn (a Breakout/Pong serve whose position is not visible in
-    the context frames) and counts only objects the model once had right and then lost."""
+def _object_rows(tracks, d: float):
     names = list(dict.fromkeys(tracks["obj"]))
-    rows = []
+    pr_l, f_l, ok_l = [], [], []
     for name in names:
         s = tracks[tracks.obj == name].sort_values("t")
         pr = s.present_real.to_numpy() > 0
         pg = s.present_gen.to_numpy() > 0
         err = s.err_px.to_numpy()
         with np.errstate(invalid="ignore"):
-            f = pr & (~pg | (err > d))
-            ok = pr & pg & (err <= d)
-        if require_acquire:
-            acq, gap = False, 0
-            for t in range(len(f)):
-                gap = 0 if pr[t] else gap + 1
+            f_l.append(pr & (~pg | (err > d)))
+            ok_l.append(pr & pg & (err <= d))
+        pr_l.append(pr)
+    return names, np.array(pr_l), np.array(f_l), np.array(ok_l)
+
+
+def failure_matrix(tracks, d: float, require_acquire: bool = False) -> tuple[np.ndarray, list[str]]:
+    """tracks: DataFrame of one (game, seq). Returns fail [n_obj, T] (bool) and object names. An object fails at t if it is
+    present in real and either missing in gen or off by more than d px; it never fails when absent in real.
+
+    require_acquire=True: an object can only fail after it has been *acquired*, i.e. matched within d px for
+    ACQUIRE_STEPS consecutive steps since it last (re-)entered play (a real absence of ≥ REACQUIRE_GAP steps resets this;
+    a single chance crossing of two different trajectories does not count). This discounts divergence that starts at an
+    unpredictable spawn (a Breakout/Pong serve whose position is not visible in the context frames) and counts only objects
+    the model once tracked correctly and then lost."""
+    names, pr, fail, ok = _object_rows(tracks, d)
+    if require_acquire:
+        for k in range(len(names)):
+            acq, gap, streak = False, 0, 0
+            for t in range(fail.shape[1]):
+                gap = 0 if pr[k, t] else gap + 1
                 if gap >= REACQUIRE_GAP:
-                    acq = False
-                if ok[t]:
+                    acq, streak = False, 0
+                streak = streak + 1 if ok[k, t] else 0
+                if streak >= ACQUIRE_STEPS:
                     acq = True
                 if not acq:
-                    f[t] = False
-        rows.append(f)
-    return np.array(rows), names
+                    fail[k, t] = False
+    return fail, names
+
+
+def step_status(tracks, d: float, require_acquire: bool = False) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """Per-step status for the break rule: +1 = some object fails; 0 = neutral (no object fails, but an object that was failing
+    is now absent in real, e.g. the Breakout ball merged with the paddle or hidden at a wall; at most BLIND_MAX steps in a row);
+    -1 = no failure (resets the run). Returns (status [T], fail [n_obj, T], names)."""
+    fail, names = failure_matrix(tracks, d, require_acquire)
+    _, pr, _, _ = _object_rows(tracks, d)
+    T = fail.shape[1]
+    status = np.full(T, -1, dtype=int)
+    last_failing = np.zeros(len(names), dtype=bool)
+    blind = 0
+    for t in range(T):
+        if fail[:, t].any():
+            status[t], blind = 1, 0
+            last_failing = fail[:, t].copy()
+        elif last_failing.any() and (~pr[last_failing, t]).any() and blind < BLIND_MAX:
+            status[t] = 0
+            blind += 1
+        else:
+            last_failing[:] = False
+            blind = 0
+    return status, fail, names
 
 
 def object_break(tracks, d: float = 4.0, persist: int = 10, start: int = 4,
                  require_acquire: bool = False) -> tuple[float, str | None]:
-    """First t ≥ start such that fail_any[t:t+persist] holds for every step (some key object fails at each step; it need not
-    be the same object). Returns (t, triggering object) or (NaN, None). The triggering object is the one failing at
-    the most steps of that window, ties broken by object order."""
-    fail, names = failure_matrix(tracks, d, require_acquire=require_acquire)
-    any_f = fail.any(axis=0)
-    T = len(any_f)
-    run = 0
+    """First t ≥ start that begins a run of ``persist`` failing steps (some key object fails at each, not necessarily the
+    same one), where neutral steps (see step_status) neither count nor break the run. Returns (t, triggering object) or
+    (NaN, None). The triggering object is the one failing at the most steps of that run, ties broken by object order."""
+    status, fail, names = step_status(tracks, d, require_acquire)
+    T = len(status)
+    run, t0 = 0, None
     for t in range(start, T):
-        run = run + 1 if any_f[t] else 0
-        if run == persist:
-            t0 = t - persist + 1
-            counts = fail[:, t0:t + 1].sum(axis=1)
-            return float(t0), names[int(np.argmax(counts))]
+        if status[t] == 1:
+            if run == 0:
+                t0 = t
+            run += 1
+            if run == persist:
+                counts = fail[:, t0:t + 1].sum(axis=1)
+                return float(t0), names[int(np.argmax(counts))]
+        elif status[t] == -1:
+            run = 0
     return float("nan"), None
