@@ -1,0 +1,173 @@
+{
+  "T": 500,
+  "n_seq": 10,
+  "horizon_threshold_sensitivity": {
+    "ssim<0.9": {
+      "none": {
+        "n_broke": 1,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 10,
+        "median_censored": 18.5
+      }
+    },
+    "ssim<0.8": {
+      "none": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 10,
+        "median_censored": 60.0
+      }
+    },
+    "ssim<0.7": {
+      "none": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 3,
+        "median_censored": 500.0
+      }
+    },
+    "ssim<0.6": {
+      "none": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      },
+      "spectral": {
+        "n_broke": 0,
+        "median_censored": 500.0
+      }
+    }
+  },
+  "censoring": "a missing auto_break (never broke within T) is set to T; note auto_break can only fire at t <= T-10 (10-step persistence window), and Wilcoxon on censored data is approximate",
+  "n_nonzero_break_pairs": 0,
+  "n_censored": {
+    "none": 10,
+    "spectral": 10
+  },
+  "break_none_mean": 500.0,
+  "break_spectral_mean": 500.0,
+  "break_none_median": 500.0,
+  "break_spectral_median": 500.0,
+  "delta_break_mean": 0.0,
+  "delta_break_median": 0.0,
+  "wilcoxon_p_break": null,
+  "n_improved": 0,
+  "n_unchanged": 10,
+  "n_worse": 0,
+  "mean_drift_none": 0.5500058846470907,
+  "mean_drift_spectral": 1.0680451650039398,
+  "delta_mean_drift_mean": 0.5180392803568492,
+  "wilcoxon_p_drift": 0.001953125,
+  "n_drift_lower": 0,
+  "mean_mse_none": 0.0006012693002231035,
+  "mean_mse_spectral": 0.0028869142356944756,
+  "delta_mean_mse_mean": 0.002285644935471372,
+  "wilcoxon_p_mse": 0.001953125,
+  "early_drift_none": 0.3747151252444359,
+  "early_drift_spectral": 0.8673923132639164,
+  "wilcoxon_p_early_drift": 0.001953125,
+  "per_seq": {
+    "break_none": [
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0
+    ],
+    "break_spectral": [
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0,
+      500.0
+    ],
+    "mean_drift_none": [
+      0.45080779040565583,
+      0.530097757242926,
+      0.5509871609796803,
+      0.6243638773076226,
+      0.5261928975668341,
+      0.5701194756051742,
+      0.6320128593676803,
+      0.5297028289398825,
+      0.5886919869039999,
+      0.4970822121514506
+    ],
+    "mean_drift_spectral": [
+      1.00220618340231,
+      1.0880082148545813,
+      1.090939928321067,
+      1.0720273931872915,
+      1.0310345563954189,
+      1.0354033436724432,
+      1.1225008891732842,
+      1.0875476169896763,
+      1.0603969471245855,
+      1.0903865769187406
+    ]
+  },
+  "filter_on_real": {
+    "ssim_mean": 0.9333326530828011,
+    "ssim_min": 0.8253005783506502,
+    "mse_mean": 0.0005666995566608997,
+    "gain_mean_by_band": {
+      "low": 1.0022835514974051,
+      "mid": 1.0112468896242384,
+      "high": 1.2908468919654543
+    }
+  },
+  "filter_only_control": {
+    "description": "perfect model (true frame deltas) + hook in the feedback loop, uint8 each step",
+    "break_median": 500.0,
+    "break_mean": 459.8,
+    "n_censored": 8,
+    "ssim_mean": 0.539510283864894,
+    "mse_mean": 0.02124152177894086,
+    "brightness_shift_mean": 0.009907456843782131
+  },
+  "drift_floor_Pref_vs_real": 0.5351550517783707,
+  "note": "drift is a manipulation check, not an outcome: the hook pushes each frame's spectrum toward P_ref ~ P_real by construction. The stable horizon (auto_break on SSIM) and MSE are the outcomes.",
+  "game": "Pong",
+  "test_seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009
+  ],
+  "ref_seeds": [
+    2000,
+    2001,
+    2002,
+    2003,
+    2004
+  ],
+  "torch_seed": 0,
+  "gmin": 0.5,
+  "gmax": 2.0,
+  "runtime_min": {
+    "none": 7.156249972184499,
+    "spectral": 5.824067417780558
+  },
+  "cpu_count": 4
+}
