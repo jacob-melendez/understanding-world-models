@@ -205,8 +205,12 @@ download.pytorch.org, GitHub and PyPI.
    * `auto_break_chance`: `auto_break(ssim, thresh=chance_g)`, where chance_g is the median real-vs-real SSIM per game
      (`results/break_thresholds.json`). Used for the **secondary** RQ2 analysis only.
    * `object_break` (d = 4 px), `object_break_d3/_d6/_d8`, `object_break_obj`, `near_life_loss`: the object-tracking
-     label (`spectral_forensics/tracking.py`, no pixel-similarity metric involved), the **primary** label.
-   * Effective label = `manual_break` if present, else `object_break`.
+     label over all key objects (`spectral_forensics/tracking.py`, no pixel-similarity metric involved). **Secondary**:
+     most of these breaks are unpredictable serves or opponent moves at t <= 25.
+   * `ctrl_break` (d = 4 px), `ctrl_break_d3/_d6/_d8` (`scripts/03c_controlled_breaks.py`): the same rule applied only to
+     the object the actions drive (Breakout paddle, Pong agent_paddle, Boxing white_boxer). This is the **primary** label.
+   * Effective label = `manual_break` if present, else `ctrl_break`. The secondary analyses use `object_break` and
+     `auto_break_chance`.
 2. **Warning calibration (supersedes `BASELINE_STEPS` as the primary rule).** Failures start inside the 5–25 baseline window
    (Boxing degrades from t ≈ 6, and Pong has a static pre-serve phase followed by a jump at t = 10). The primary RQ2
    calibration is therefore the chance level: u_m(t) = err_m(t) / c_m(t), where c_m(t) is the median error between real
@@ -218,3 +222,5 @@ download.pytorch.org, GitHub and PyPI.
    `break_thresholds.json`, `chance_metrics_{game}.csv`, `object_tracks_{game}.csv`, `scripts/00_pairing_check.py`,
    `02b_chance_metrics.py` and `03b_object_breaks.py`.
 5. **S4 extra files (accepted):** `fig5_correction_pong.*`, `fig5_correction_synthetic.*`, `results/correction_*`.
+6. **Integrator scripts:** `scripts/03c_controlled_breaks.py` (ctrl labels) and `scripts/04_figures_core.py` (fig1–3,
+   figS1–S2, `results/summary_core.json`, `lead_times_all.csv`, `auroc.csv`).

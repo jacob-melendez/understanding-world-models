@@ -4,11 +4,11 @@
 
 \paragraph{Models and emulator.}
 We use the pretrained Atari-100k checkpoints of DIAMOND~\cite{alonso2024diamond}
-(\texttt{eloialonso/diamond}, code at commit \texttt{5bcd159}) for Breakout, Pong and Boxing. Each checkpoint
+(Hugging Face repository \texttt{eloialonso/\allowbreak diamond}; code at commit \texttt{5bcd159}) for Breakout, Pong and Boxing. Each checkpoint
 contains the diffusion world model (a U-Net denoiser conditioned on the last $n=4$ frames and actions), a
 reward/termination model and an actor-critic policy. The real system is the Arcade Learning Environment
 (\texttt{\{Game\}NoFrameskip-v4}, \texttt{ale-py 0.9.0}, minimal action set) with sticky actions \emph{off}
-(\texttt{repeat\_action\_probability = 0}, unlike the stochastic protocol of~\cite{machado2018revisiting}), so the
+(repeat-action probability $0$, unlike the stochastic protocol of~\cite{machado2018revisiting}), so the
 real trajectory is a deterministic function of the seed and the actions. Frames go through DIAMOND's own
 preprocessing: 1--30 random no-ops at reset (drawn from the seeded env RNG), frame skip 4, a max over the last two
 emulator frames (which suppresses sprite flicker), and an \texttt{INTER\_AREA} (box-filter) resize from
@@ -161,8 +161,18 @@ the 17 Breakout breaks lies within $\pm10$ steps of a life loss, so the life-los
 sequences break late, at $t=180$ and $232$, after tracking the real ball for well over 100 steps. We also provide an
 exploratory variant, \texttt{object\_break\_acq}, in which an object can only fail after it has been matched within $d$ for 3
 consecutive steps since entering play, which discounts unpredictable serves. It is fragile: two wrong trajectories that cross
-slowly also satisfy it, and its medians jump with $d$ (Breakout: 144, 19, 107 and 112 steps for $d=3,4,6,8$). We therefore
-treat \texttt{object\_break} as the primary label. The tracker's remaining blind spots are a ball half inside a Pong wall, a
+slowly also satisfy it, and its medians jump with $d$ (Breakout: 144, 19, 107 and 112 steps for $d=3,4,6,8$).
+
+\paragraph{Controlled-object breaks (primary label for RQ2).}
+Because the all-object label is dominated by serves the model cannot know about, it measures irreducible stochasticity
+rather than compounding error: 15/17 Breakout, 17/20 Pong and 14/20 Boxing all-object breaks fall at $t\le25$. For the
+early-warning analysis we therefore apply the same rule ($d=4$~px, 10-step persistence, neutral steps) only to the
+object the actions drive: the Breakout paddle, the Pong agent paddle and the Boxing player (white) boxer
+(\texttt{scripts/03c\_controlled\_breaks.py}, column \texttt{ctrl\_break}). Its initial position is visible in the context
+frames and its motion is determined by the actions, so losing it is a genuine model failure. This label fires in 4/20
+Breakout, 7/20 Pong and 20/20 Boxing sequences, at median steps 263.5, 289 and 45, and never before $t=25$ in Breakout or
+Pong (4 of the 20 Boxing breaks do). The counts barely change with $d$ (Pong: 7, 7, 5, 5 for $d=3,4,6,8$; Breakout: 4 for every $d$).
+The all-object \texttt{object\_break} and the chance-level SSIM labels are kept as secondary analyses. The tracker's remaining blind spots are a ball half inside a Pong wall, a
 black boxer split by the white boxer's arm (0.4\% of frames) and a paddle mostly hidden behind a wall. Each lasts only a few
 steps, so the 10-step persistence rule absorbs it.
 

@@ -270,6 +270,10 @@ def fig1_drift(games, metrics, spectra, lab, U, summary):
         df = metrics[g]
         if U is not None:
             ug = U[U.game == g]
+            summary["rq1"][g]["u_median_t_ge_100"] = {
+                m: float(ug.loc[ug.t >= 100, m].median()) for m in RQ2_METRICS if m in ug.columns}
+            summary["rq1"][g]["frac_steps_u_gt_1_t_ge_100"] = {
+                m: float((ug.loc[ug.t >= 100].groupby("t")[m].median() > 1).mean()) for m in ["drift", "mse", "ssim"]}
             for m in ["drift", "mse", "ssim"]:
                 t, med, lo, hi = per_t(ug.dropna(subset=[m]), m)
                 ls = "-." if m == "obj" else "-"
