@@ -66,7 +66,9 @@ python scripts/03b_object_breaks.py          # object tracks and all-object brea
 python scripts/03c_controlled_breaks.py      # controlled-object breaks (primary RQ2 label)
 python scripts/04_figures_core.py            # fig1–3, figS1–S2, results/summary_core.json
 python scripts/05_aliasing_extension.py      # fig4
-python scripts/06_spectral_correction.py --game Breakout   # fig5 (also --game Pong)
+python scripts/06_spectral_correction.py --game Breakout --T 500   # fig5
+python scripts/06_spectral_correction.py --game Pong --T 500       # fig5_correction_pong
+python scripts/06_spectral_correction.py --synthetic --T 200       # toy blur+noise control, fig5_correction_synthetic
 cd report && latexmk -pdf report.tex
 ```
 Scripts 04–06 and the report need only the committed `results/`, apart from the DIAMOND runs inside 06.

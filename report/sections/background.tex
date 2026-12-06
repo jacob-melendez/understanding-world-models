@@ -28,5 +28,5 @@ spectrum without moving content. RQ3 relies on this.
 
 \paragraph{Sampling in time.}
 A rollout is also sampled in time, one agent step every four emulator frames. Motion faster than half the agent's frame rate
-aliases. In our extension, a rotating $N$-spoke wheel has effective frequency $N f_r$, and its apparent rotation folds about $f_s/2$.
+aliases. In our extension, a rotating wheel with $N$ spokes (here $N$ is the spoke count, not the DFT size) has effective frequency $N f_r$, and its apparent rotation folds about $f_s/2$.
 A temporal box filter (motion blur) is an imperfect anti-aliasing filter, with the response $|\mathrm{sinc}(f\tau)|$.

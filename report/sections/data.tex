@@ -53,7 +53,7 @@ reproduces all 500 stored real frames bit for bit, and that $\hat x_{0:3} = x_{0
 \cmidrule(lr){2-4}\cmidrule(lr){5-8}
 Game & $k=3$ & $k=4$ & $k=5$ & true & shift $+1$ & shift $-1$ & random \\
 \midrule
-Breakout & $4.3\cdot10^{-4}$ & $\mathbf{1.8\cdot10^{-5}}$ & $3.8\cdot10^{-4}$ & $\mathbf{3.1\cdot10^{-5}}$ & $3.6\cdot10^{-4}$ & $3.5\cdot10^{-4}$ & $5.3\cdot10^{-4}$ \\
+Breakout & $4.3\cdot10^{-4}$ & $\mathbf{1.8\cdot10^{-5}}$ & $3.8\cdot10^{-4}$ & $\mathbf{3.1\cdot10^{-5}}$ & $3.5\cdot10^{-4}$ & $3.5\cdot10^{-4}$ & $5.3\cdot10^{-4}$ \\
 Pong     & $4.7\cdot10^{-4}$ & $\mathbf{1.3\cdot10^{-5}}$ & $4.2\cdot10^{-4}$ & $\mathbf{4.1\cdot10^{-5}}$ & $2.0\cdot10^{-4}$ & $2.6\cdot10^{-4}$ & $3.9\cdot10^{-4}$ \\
 Boxing   & $2.2\cdot10^{-3}$ & $\mathbf{4.1\cdot10^{-4}}$ & $2.8\cdot10^{-3}$ & $\mathbf{2.2\cdot10^{-3}}$ & $3.2\cdot10^{-3}$ & $3.5\cdot10^{-3}$ & $4.3\cdot10^{-3}$ \\
 \bottomrule
@@ -67,7 +67,7 @@ $[0,1]$-scaled RGB.}
 For each game we generate 20 paired sequences of $T=500$ steps (33~s of game time), i.e.\ 496 open-loop predictions
 per sequence and 29{,}760 generated frames in total. On the 4-core CPU container (no GPU) one batched step of 10
 sequences takes about 0.85~s (3 denoiser evaluations), so each game took about 15~min and the whole dataset 46~min.
-Per-step metrics follow \S\ref{sec:toolkit} (\texttt{results/metrics\_\{game\}.csv}, 30{,}000 rows per game). The
+Per-step metrics follow \S\ref{sec:toolkit} (\texttt{results/metrics\_\{game\}.csv}, 10{,}000 rows per game). The
 median MSE over sequences rises from $1.1\cdot10^{-4}$, $1.3\cdot10^{-5}$ and $1.2\cdot10^{-5}$ (Breakout, Pong, Boxing)
 at $t=4$ to $3.9\cdot10^{-3}$, $6.0\cdot10^{-4}$ and $4.4\cdot10^{-3}$ at $t=499$. Figure~\ref{fig:alignment} shows the
 first 50 steps. Pong stays visually on track, while the Breakout ball and the Boxing poses diverge within
@@ -79,7 +79,7 @@ exactly the kind of loss of high-spatial-frequency content our spectral metrics 
 \centering
 \includegraphics[width=\linewidth]{../figures/figS0_alignment.png}
 \caption{Real emulator (top of each pair) vs.\ DIAMOND open-loop rollout under the same actions (bottom), seed 1000,
-every 5 steps. Green frames are the shared context $t<4$.}
+every 5 steps (last column $t=49$). Green frames are the shared context $t<4$.}
 \label{fig:alignment}
 \end{figure}
 
@@ -95,7 +95,7 @@ Breakout, 6/20 Pong and 20/20 Boxing sequences break, with median break steps 30
 episodes cut at every lost life, so it never saw a Breakout life-loss transition, while 15 of our 20 real Breakout
 sequences lose at least one life (30 losses, logged in \texttt{results/rollout\_events.csv}). Second, contact sheets
 for all 60 sequences are provided for optional hand labelling. Because SSIM thresholds are tied to pixel similarity,
-which is also what several of our metrics measure, our primary labels are the object-tracking breaks below.
+which is also what several of our metrics measure, our labels are object-tracking breaks; the primary one is the controlled-object break defined below.
 
 \subsection{Object-tracking break labels}
 \label{sec:objbreaks}
@@ -120,8 +120,7 @@ Pong ball and 100\% for every paddle and both boxers. Raw rates, which include t
 than 0.3\% of Pong steps move more than 8~px (fast balls and one respawn). We also audited every frame where an object is
 present in real but missing in gen with a deliberately loose detector. Only 7 Breakout, 2 Pong and 2 Boxing frames had a blob
 within 4~px of the real position, so the ``missing in gen'' failures are DIAMOND's doing, not the tracker's. For example, the
-generated black boxer is absent in 81\% of the frames where the real one is present. Visual spot checks of 9 sequences
-(Fig.~\ref{fig:tracking}) agree.
+generated black boxer is absent in 81\% of the frames where the real one is present. Visual spot checks agree; Fig.~\ref{fig:tracking} shows one sequence per game.
 
 \paragraph{Break rule.}
 An object \emph{fails} at step $t$ if it is present in the real frame and is either missing from the generated frame or its
@@ -129,8 +128,8 @@ centroid is more than $d$ pixels away. Objects absent in the real frame are skip
 briefly absent in the real frame (at most 3 steps, e.g.\ the ball merged with the paddle), the step is neutral: it neither
 counts toward nor resets the run. \texttt{object\_break} is the first $t\ge4$ that starts 10 failing steps. We use $d=4$~px,
 which is 10 native pixels and about 1.5 steps of ball motion. For objects already visible in the context frames, the
-early errors ($t\in[4,14]$) are far below $d$: the 90th percentile is 0.01~px for the paddles and 2.9 and 4.2~px for the white and
-black boxer. The large early ball errors (median 16~px in Breakout, 3.3~px in Pong) are genuine divergences, not tracking
+early errors ($t\in[4,14]$) are mostly below $d$: the 90th percentile is 0.01~px for the controlled paddles, 3.3~px for the Pong
+computer paddle, and 2.9 and 4.2~px for the white and black boxer (7\% and 11\% of the early boxer errors exceed $d$). The large early ball errors (median 16~px in Breakout, 3.3~px in Pong) are genuine divergences, not tracking
 noise. By comparison, the same tracker between two \emph{different} real episodes gives a median maximum object error of 20.7,
 24.3 and 7.9~px (\texttt{results/chance\_metrics\_\{game\}.csv}, which calibrates every per-step metric at chance level on 40
 real-vs-real pairs per game).
@@ -154,7 +153,7 @@ Boxing   & 20/20, 18.5 & 20/20, 18.5 & 20/20, 22.5 & 20/20, 28.5 \\
 Table~\ref{tab:objbreaks} shows that the labels are early and robust to $d$ in Breakout, and shift moderately with $d$ in
 Pong and Boxing. The trigger is the ball in all 17 Breakout breaks and 19 of the 20 Pong breaks, and a boxer in Boxing (the
 black boxer in 16 of 20). The early Breakout and Pong breaks have a specific cause: the serve. In Breakout the generated ball
-always appears at the same spot ($x\approx7$, row 38), while the real serve position depends on emulator state that is
+appears at the same spot ($x\approx7$, row 38) in 19 of 20 sequences, while the real serve position depends on emulator state that is
 invisible in the 4 context frames. 9 of the 17 Breakout breaks fall at $t\le6$, and 6 more at $t=13$, at the first paddle
 return. In Pong the generated serve runs a few frames early or late, which at 2.9~px per step quickly exceeds $d$. Only 1 of
 the 17 Breakout breaks lies within $\pm10$ steps of a life loss, so the life-loss confound does not drive these labels. Two
@@ -171,9 +170,10 @@ object the actions drive: the Breakout paddle, the Pong agent paddle and the Box
 (\texttt{scripts/03c\_controlled\_breaks.py}, column \texttt{ctrl\_break}). Its initial position is visible in the context
 frames and its motion is determined by the actions, so losing it is a genuine model failure. This label fires in 4/20
 Breakout, 7/20 Pong and 20/20 Boxing sequences, at median steps 263.5, 289 and 45, and never before $t=25$ in Breakout or
-Pong (4 of the 20 Boxing breaks do). The counts barely change with $d$ (Pong: 7, 7, 5, 5 for $d=3,4,6,8$; Breakout: 4 for every $d$).
+Pong (4 of the 20 Boxing breaks do). The counts barely change with $d$ (Pong: 7, 7, 5, 5 for $d=3,4,6,8$; Breakout: 4 and Boxing: 20 for every $d$), but a
+looser $d$ delays the break: the Boxing median moves from 38.5 ($d=3$) to 45, 51.5 and 84 ($d=8$), and the Pong median from 289 to 336.
 The all-object \texttt{object\_break} and the chance-level SSIM labels are kept as secondary analyses. The tracker's remaining blind spots are a ball half inside a Pong wall, a
-black boxer split by the white boxer's arm (0.4\% of frames) and a paddle mostly hidden behind a wall. Each lasts only a few
+black boxer briefly split by the white boxer's arm and a paddle mostly hidden behind a wall. Each lasts only a few
 steps, so the 10-step persistence rule absorbs it.
 
 \begin{figure}[t]

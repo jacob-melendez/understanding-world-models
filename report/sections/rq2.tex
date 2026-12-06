@@ -16,12 +16,12 @@ with a one-sided Wilcoxon signed-rank test on the paired differences (a metric t
 \paragraph{Spectral drift and the high band warn earlier than MSE.}
 Table~\ref{tab:leads} and Fig.~\ref{fig:leads}a summarise the 31 broken rollouts. All metrics warn in every one of them, and
 most warn before the break. In the paired comparison, spectral drift warns earlier than MSE in 77\% of rollouts and later
-in 6.5\% (median 6 steps earlier; $p=1.7\times10^{-4}$), and the high-band correlation error warns earlier in 71\% and never
+in 6\% (median 6 steps earlier; $p=1.7\times10^{-4}$), and the high-band correlation error warns earlier in 71\% and never
 later (median 3 steps; $p=1.9\times10^{-5}$). SSIM and the mid-band correlation are earlier than MSE in 39\% of rollouts
 ($p=0.02$ and $0.01$), but their median difference is zero. The low-band correlation is no earlier than MSE ($p\approx1$), which
 is the RQ1 ordering seen from the other side: the low band is the last to decorrelate. The flicker index is the one metric that
-is clearly \emph{later} than MSE (94\% of rollouts, median 19 steps later), consistent with RQ1's finding that DIAMOND smooths
-rather than jitters in time.
+is clearly \emph{later} than MSE (94\% of rollouts, median 19 steps later). This is mostly a consequence of its definition:
+it needs a 32-step window and is undefined before $t=31$, while MSE warns before $t=31$ in 24 of the 31 rollouts.
 
 \begin{table}[t]
 \centering
@@ -62,7 +62,9 @@ Breakout and Pong are too small to test on their own: drift is earlier than MSE 
 is earlier in 3 of 7 and later in 2, as the shift theorem below predicts.
 
 \paragraph{Robustness.}
-The paired advantage holds across every choice we varied.
+The drift advantage holds across every threshold, break distance, label and calibration we varied. The high-band
+advantage holds across thresholds, break distances and the chance-level SSIM label, but it is marginal under the all-object
+label and disappears under the baseline calibration.
 \begin{itemize}
 \item \emph{Threshold.} At $\theta=0.25$ drift is earlier than MSE in 74\% of rollouts ($p=3\times10^{-5}$) and the high band
 in 61\% ($p=6\times10^{-5}$); at $\theta=0.75$ the figures are 77\% ($p=6\times10^{-4}$) and 61\% ($p=0.002$).
@@ -70,11 +72,12 @@ Median leads fall as $\theta$ rises, fastest for SSIM and the low and mid bands 
 \item \emph{Break distance.} With $d=3$, 6 or 8\,px instead of 4\,px (31, 29 and 29 broken rollouts), drift is earlier than MSE
 in 77--79\% of rollouts ($p\le2.3\times10^{-4}$) and the high band in 71--72\% ($p<10^{-4}$).
 \item \emph{Other labels.} With the all-object break (57 broken rollouts, mostly serves at $t\le25$) drift is earlier than MSE in
-75\% ($p<10^{-6}$); with the chance-level SSIM break of Section~\ref{sec:data} (30 rollouts) drift is earlier in 83\% and the
+75\% ($p<10^{-6}$); the high band is earlier in only 51\% ($p=0.04$). With the chance-level SSIM break of Section~\ref{sec:data} (30 rollouts) drift is earlier in 83\% and the
 high band in 77\% ($p<10^{-4}$ for both).
 \item \emph{Calibration.} With the proposal's original rule (baseline mean $+\,3\sigma$ over steps 5--25) MSE never warns in
 65\% of broken rollouts, because the early baseline is already contaminated by the serve and by Boxing's fading. Drift misses
-only 23\% and is earlier than MSE in 71\% ($p=0.009$); the flicker index misses 94\%. This was the reason for switching to the
+only 23\% and is earlier than MSE in 71\% ($p=0.009$). The high-band correlation misses 65\%, like MSE, and is earlier than
+MSE in only 13\% ($p=0.38$); the flicker index misses 94\%. This was the reason for switching to the
 chance calibration.
 \end{itemize}
 
@@ -84,12 +87,15 @@ separates post-break frames from pre-break frames (and frames of rollouts that n
 and the shift theorem explains why. In \textbf{Boxing} the failure is a fading boxer, which removes energy from the
 spectrum; drift is the best separator (AUROC 0.92, vs.\ 0.77 for MSE and 0.87 for SSIM). In \textbf{Pong} the failure is a
 paddle in the wrong place. A spatial shift $x[n_1-m_1,n_2-m_2]$ multiplies the DFT by a phase $e^{-j2\pi(k_1m_1+k_2m_2)/N}$
-and leaves $|X[k_1,k_2]|^2$, hence $P(r)$ and $D(t)$, unchanged. Drift is accordingly at chance in Pong (0.52), and only the
-phase-sensitive metrics carry information (MSE 0.68, high-band correlation 0.64). In \textbf{Breakout} the post-break frames
-are also blurred, and the pixel metrics separate best (SSIM 0.95, MSE 0.86, drift 0.77). The two families are therefore
+and leaves $|X[k_1,k_2]|^2$, hence $P(r)$ and $D(t)$, unchanged. Drift and the high-band share are accordingly at chance in Pong (0.52 and 0.51). The phase-sensitive metrics carry the
+most information (MSE 0.68, band correlations 0.62--0.64), with the temporal flicker error close behind (0.61). In \textbf{Breakout}, where the post-break frames
+are also blurred, SSIM separates best (0.95), followed by the mid-band correlation (0.87) and MSE (0.86); drift reaches 0.77. The two families are therefore
 complementary. Power-spectrum metrics detect \emph{degradation} (blur, fading) that pixel metrics confuse with ordinary
-divergence, while phase-sensitive metrics are needed for \emph{misplacement}. The band-limited correlation, which keeps phase,
-sits between the two and is the most consistent early warning in Table~\ref{tab:leads}.
+divergence, while phase-sensitive metrics are needed for \emph{misplacement}. The band-limited correlation keeps phase within a band and is the most consistent early warning in Table~\ref{tab:leads}.
+Its advantage there is about timing, not separability. In Boxing the mid- and high-band correlation errors do not separate
+post-break from pre-break frames (AUROC 0.51 and 0.50), because they reach their chance level within about 15 steps, long
+before most breaks. The bottom row of Fig.~\ref{fig:leads}c, the tracker's own object-position error, is a reference rather
+than a candidate warning metric, since the break label is derived from it.
 
 \paragraph{A floor on the open-loop horizon.}
 The all-object break shows a limit that no metric can warn about. In 15 of 17 broken Breakout rollouts, 17 of 20 Pong rollouts
@@ -105,7 +111,8 @@ failures the model could have avoided, which is why the controlled-object break 
 \includegraphics[width=\linewidth]{../figures/fig3_lead_times.pdf}
 \caption{\textbf{Early warning.} (a) Lead time (break step $-$ warning step) of each metric under the controlled-object label,
 $\theta=0.5$; boxes show the median and IQR over 31 broken rollouts, dots individual rollouts coloured by game. (b) Median
-lead as a function of the threshold $\theta$ (colours as in a). (c) Per-game AUROC of each error for separating post-break
-from pre-break frames; dotted line: chance.}
+lead as a function of the threshold $\theta$; line colours are the metric (box) colours of (a), not game colours. (c) Per-game
+AUROC of each error for separating post-break from pre-break frames (dots coloured by game as in a; dotted line: chance).
+The bottom row is the tracker's object-position error, shown for reference.}
 \label{fig:leads}
 \end{figure}

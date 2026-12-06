@@ -24,19 +24,33 @@ band edges ($r=6$ and $16$) are fixed and were not tuned.
 unrelated real episodes are a fair stand-in for ``as wrong as a realistic frame can be'', which is less true early on, when
 all episodes start from similar screens.
 \item \textbf{RQ3.} The zero-phase correction made rollouts worse, so we could not show that spectral information helps
-\emph{inside} the loop; we tested only one filter family and one reference spectrum (Section~\ref{sec:rq3}).
+\emph{inside} the loop; we tested only one filter family and one reference spectrum, on 10 sequences each of Breakout and Pong (Section~\ref{sec:rq3}).
+Boxing, whose failure (fading) is the most spectral, was not tested. The RQ3 horizon was measured only with SSIM-based rules;
+the object-tracking labels used for RQ2 were not evaluated on the filtered rollouts.
 \item \textbf{Aliasing extension.} The wheel experiment uses a small CNN on synthetic 32$\times$32 frames, not a world model
 trained on game play; it shows what an MSE-optimal predictor must do, not what DIAMOND does.
 \end{itemize}
 
+\section{Code and Reproducibility}
+\label{sec:code}
+All code, results and figures are in the repository
+\begin{center}\url{https://github.com/jacob-melendez/understanding-world-models}\end{center}
+The README's
+``Reproduce'' section lists the commands: \texttt{setup\_env.sh} builds the environment (Python 3.11, CPU PyTorch, DIAMOND at
+commit \texttt{5bcd159}), and running \texttt{scripts/00}--\texttt{06} in numeric order regenerates every figure. The RQ1 and
+RQ2 numbers quoted here are written to \texttt{results/summary\_core.json} by \texttt{scripts/04\_figures\_core.py}, which needs
+only the committed \texttt{results/} files.
+
 \section{Conclusion}
 \label{sec:conclusion}
 
-Viewed through the DFT, DIAMOND's open-loop rollouts fail in a structured way. Spatially, they lose energy from the top down:
-the high band decorrelates first and the low band last, in line with an autoregressive loop that applies a mild low-pass
-filter at every step, $|H(r)|^{2t}$. Breakout blurs and Boxing fades, while Pong's spectrum holds even as its objects drift.
-Temporally, the rollouts are smoother than real play, not more flickery. Unlike MSE and SSIM, which settle at the chance level
-once the trajectories diverge, spectral drift rises above it, so it separates ``degraded'' from merely ``different''. As an
+Viewed through the DFT, DIAMOND's open-loop rollouts fail in a structured way. Spatially, they lose energy from the top down.
+In Pong and Boxing the high band decorrelates first and the low band last, which qualitatively resembles an autoregressive
+loop that applies a mild low-pass filter at every step; in Breakout most rollouts lose all bands together at the serve.
+Breakout blurs and Boxing fades, while Pong's spectrum holds even as its objects drift.
+Temporally, the rollouts are smoother than real play, not more flickery. Unlike MSE and SSIM, which settle at or below the chance level
+once the trajectories diverge, spectral drift rises above it in Breakout and Boxing, so it separates ``degraded'' from merely
+``different''; in Pong, whose failures are positional, it does not. As an
 early warning for losing the controlled object, drift and the high-band correlation warn before MSE in 77\% and 71\% of
 rollouts. The advantage is clearest when failure means degradation, and it vanishes when failure means misplacement, which
 the shift theorem hides from any power-spectrum metric. A spectral correction applied inside the loop did not help. The

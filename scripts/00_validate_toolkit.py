@@ -164,7 +164,7 @@ def main():
     fig = plt.figure(figsize=(FULL_W, 4.0))
     gs = fig.add_gridspec(2, 3, height_ratios=[0.8, 1.2], hspace=0.32, wspace=0.38)
     blur_img = Y.gaussian_blur(img, 1.5)
-    titles = [f"(a) sinusoid $(k_x,k_y)=(5,3)$", r"(b) $1/f^2$ noise ($\alpha=2$)", r"(c) (b) blurred, $\sigma=1.5$ px"]
+    titles = [f"(a) sinusoid $(k_x,k_y)=(5,3)$", r"(b) $1/f^2$ noise ($\alpha=2$)", r"(c) image (b) blurred, $\sigma=1.5$ px"]
     for i, (im, ttl) in enumerate(zip([sin_img, img, blur_img], titles)):
         ax = fig.add_subplot(gs[0, i])
         ax.imshow(im, cmap="gray", vmin=im.min(), vmax=im.max(), interpolation="nearest")

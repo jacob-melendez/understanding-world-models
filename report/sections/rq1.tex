@@ -14,25 +14,28 @@ of the same game.
 Figure~\ref{fig:drift} (top) shows the ratio of the mean generated to the mean real radial spectrum at several horizons.
 In \textbf{Breakout} the low band is unchanged at $t=499$ (mean $\log_{10}$ ratio $-0.00$), while the mid and high bands
 have lost energy ($-0.14$ and $-0.19$, i.e.\ 28\% and 35\% less power). Over the last 50 steps the high band's share of the
-total (non-DC) power is $2^{-0.68}=0.62$ times its real value, and the mid band's is $2^{-0.53}=0.69$ times. This is the
-signature of progressive blurring, a low-pass filter applied by the model's own feedback loop. In \textbf{Boxing} the loss is
+radial spectrum (the sum of $P(r)$ over $r=1,\dots,32$) is $2^{-0.68}=0.62$ times its real value, and the mid band's is $2^{-0.53}=0.69$ times. This is the
+signature of blurring. The first generated frame ($t=4$) already lacks high-band power ($-0.22$); the deficit disappears by
+$t=25$ and then regrows, together with the mid band, from $t=50$ onward. In \textbf{Boxing} the loss is
 much larger and reaches every band ($-1.20$, $-1.49$ and $-1.53$ for low, mid and high at $t=499$): the generated boxers fade
 until the ring is nearly empty. Because the static ring dominates the low band, the low band's \emph{share} rises
 ($\log_2$ ratio $+0.32$) while the mid and high shares collapse ($-3.11$, $-2.43$; Fig.~\ref{fig:bandmap}, bottom). In
-\textbf{Pong} the spectrum is the most stable. Low and mid bands stay within $\pm0.02$ in $\log_{10}$ at every horizon shown, and only the
-high band moves: it is first \emph{over}-represented ($+0.15$ at $t=25$, $+0.17$ at $t=100$), as the ball and paddle edges
-of a slightly misplaced sprite pair add high-frequency content, and finally under-represented ($-0.11$ at $t=499$).
+\textbf{Pong} the spectrum is the most stable. The low band stays within $\pm0.01$ in $\log_{10}$ at every horizon shown and the mid band within $\pm0.04$; only the
+high band moves, swinging between over-representation ($+0.15$ at $t=25$, $+0.17$ at $t=100$) and under-representation
+($-0.16$ at $t=50$, $-0.22$ at $t=300$, $-0.11$ at $t=499$) as slightly misplaced or missing sprites add or remove edge energy.
 
 \paragraph{The high band departs first.}
 For each rollout we take the step at which each band's correlation error first exceeds half its chance level for 5 steps (the
 same rule as RQ2). In Pong and Boxing the high band departs first: median step 9 vs.\ 26 for the low band in Pong (high
 first in 75\% of rollouts, low first in 5\%; Wilcoxon $p=0.004$), and 10.5 vs.\ 19.5 in Boxing (high first in 90\%, low first
 in none; $p=0.0002$). The mid band falls in between in both games (10 and 12.5). In Breakout the high band departs first in
-3 of 20 rollouts and the low band never does, but most rollouts lose all bands together when the serve diverges (median 37 for high and 63 for
-low and mid; $p=0.11$). The band$\times$horizon maps in Fig.~\ref{fig:bandmap} make the ordering visible: correlation is
-lost from the top band downward. This matches the finding of \citet{li2026freqforcing} for video diffusion models, and
-it is what the convolution theorem predicts if each autoregressive step applies a mild low-pass filter: after $t$ steps the
-transfer function is $|H(r)|^{2t}$, which suppresses high $r$ first and fastest.
+3 of 20 rollouts and the low band never does, but 14 of 20 rollouts lose all bands at the same step when the serve diverges, and
+3 never depart (median over the 17 that do: 37 for high, 63 for low and mid; $p=0.11$). The band$\times$horizon maps in Fig.~\ref{fig:bandmap} make the ordering visible: correlation is
+lost from the top band downward. This matches the finding of \citet{li2026freqforcing} for video diffusion models. Qualitatively, it is what the
+convolution theorem predicts if each autoregressive step applies a mild low-pass filter $H(r)$: after $t$ steps the transfer
+function is $H(r)^t$, so the power spectrum is multiplied by $|H(r)|^{2t}$, which suppresses high $r$ first and fastest. We
+did not fit this model, and the data depart from it: it predicts a log power loss that grows linearly in $t$, whereas the
+Breakout high-band loss grows sublinearly ($-0.11$ at $t=100$, $-0.19$ at $t=499$) and Boxing's loss is largely broadband.
 
 \paragraph{Spectral drift exceeds chance; pixel metrics saturate at it.}
 The bottom row of Fig.~\ref{fig:drift} shows the normalised errors. Once the generated and real trajectories decorrelate,
@@ -40,12 +43,13 @@ MSE and SSIM settle \emph{at or below} the chance level. For $t\ge100$ the media
 0.48, 0.61 and 1.02 for SSIM (Breakout, Pong, Boxing). This is expected: a wrong but realistic frame is exactly as far from
 the truth as an unrelated real frame, so pixel metrics can no longer tell ``diverged'' from ``degraded''. Spectral drift
 behaves differently. Its median $u$ for $t\ge100$ is 1.48 in Breakout and 7.3 in Boxing, above chance at 99\% and 100\% of
-those steps. The generated frames are spectrally \emph{less realistic} than any real frame, because the model removes detail that
-every real frame has. Pong is again the exception ($u=0.82$): its failures are positional, and by the shift theorem a
+those steps. The generated frames are spectrally \emph{less realistic} than a typical unrelated real frame of the same game, because
+the model removes detail that real frames have. Pong is again the exception ($u=0.82$): its failures are positional, and by the shift theorem a
 displaced sprite changes only the phase of $X[k_1,k_2]$, not $|X|^2$.
 
 \paragraph{Temporal spectrum: smoothing, not flicker.}
-The temporal flicker index, the share of each pixel's temporal energy above $f_s/4$, is \emph{lower} for generated than
+The temporal flicker index, the fraction of the frame's temporal energy (summed over all pixels, non-DC, causal 32-step Hann
+window) that lies above $f_s/4$, is \emph{lower} for generated than
 for real video (Fig.~\ref{fig:flicker}). Medians are 0.240 vs.\ 0.247 in Breakout, 0.253 vs.\ 0.276 in Pong and 0.146 vs.\ 0.223
 in Boxing. The generated video has the lower index in 19, 19 and 20 of 20 rollouts (Wilcoxon $p<0.001$ in every game). DIAMOND's rollouts are
 therefore temporally low-passed as well: motion is smoothed rather than jittered, and the dominant temporal artefact is
@@ -55,10 +59,10 @@ disappearance (Boxing) rather than flicker.
 Generative CNNs with transposed-convolution upsampling leave periodic peaks in the spectrum at $N/2$, $N/4$ and so
 on~\citep{durall2020watch}. The mean 2D log spectra (Fig.~\ref{fig:peaks}) show no such grid. The generated-minus-real
 difference is negative almost everywhere (mean natural-log difference $-1.28$, $-0.34$ and $-2.43$ below $r=6$, and $-1.28$, $-1.17$ and $-2.79$ at $r\ge16$, for
-Breakout, Pong and Boxing), and the local maxima our detector flags (24, 17 and 15) lie on or within one bin of the $k_x=0$ and $k_y=0$ axes at
-irregular radii (e.g.\ 9, 13, 20 and 29 in Boxing). They reflect axis-aligned game structure (walls, brick rows, ring
-ropes) that the model preserves while it loses off-axis texture. Only two of the Boxing peaks, at $|k|=16$ and $32$, coincide
-with upsampling frequencies. This is consistent with DIAMOND's architecture, whose U-Net upsamples by nearest-neighbour
+Breakout, Pong and Boxing), and the local maxima our detector flags (24, 17 and 15) lie on or near the $k_x=0$ and $k_y=0$ axes (within one bin, except six peaks two to three bins off the $k_y=0$ axis at
+$|k_x|\approx20$ in Breakout and Pong) at irregular radii (e.g.\ 9, 13, 20 and 29 in Boxing). They reflect axis-aligned game structure (walls, brick rows, ring
+ropes) that the model preserves while it loses off-axis texture. Only three Boxing peaks (two at $|k|=16$, one at $|k|=32$) and
+one Pong peak ($|k|=32$) coincide with upsampling frequencies, and they sit on the axes with the rest. This is consistent with DIAMOND's architecture, whose U-Net upsamples by nearest-neighbour
 interpolation followed by a convolution rather than by transposed convolutions, the remedy recommended
 by~\citet{durall2020watch}.
 
@@ -76,15 +80,15 @@ median controlled-object break.}
 \centering
 \includegraphics[width=\linewidth]{../figures/fig2_band_corr_map.pdf}
 \caption{\textbf{Band $\times$ horizon.} Top: median band-limited correlation between generated and real frames in 10-step bins.
-Bottom: $\log_2$ ratio of each band's share of the non-DC power, generated vs.\ real (median and IQR).}
+Bottom: $\log_2$ ratio of each band's share of the radial spectrum ($\sum_{r=1}^{32}P(r)$), generated vs.\ real (median and IQR).}
 \label{fig:bandmap}
 \end{figure}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{../figures/figS1_temporal_spectrum.pdf}
-\caption{\textbf{Temporal spectrum.} Share of per-pixel temporal energy above $f_s/4$ in a causal 32-step Hann window
-(median and IQR).}
+\caption{\textbf{Temporal spectrum.} Flicker index: fraction of the temporal energy, summed over pixels, above $f_s/4$ in a
+causal 32-step Hann window (median and IQR; undefined for $t<31$).}
 \label{fig:flicker}
 \end{figure}
 

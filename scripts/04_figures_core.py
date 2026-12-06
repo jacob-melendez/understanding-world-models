@@ -49,7 +49,7 @@ METRIC_LABELS = {
     "mse": "pixel MSE", "ssim": "SSIM", "drift": "spectral drift $D$",
     "corr_low": "corr, low band", "corr_mid": "corr, mid band", "corr_high": "corr, high band",
     "share_low": "low-band share", "share_mid": "mid-band share", "share_high": "high-band share",
-    "flicker": "flicker index", "obj": "object position error",
+    "flicker": "flicker index", "obj": "object pos. (reference)",
 }
 METRIC_COLORS = {"mse": COLORS["mse"], "ssim": COLORS["ssim"], "drift": COLORS["drift"],
                  "corr_low": COLORS["low"], "corr_mid": COLORS["mid"], "corr_high": COLORS["high"],
@@ -283,7 +283,7 @@ def fig1_drift(games, metrics, spectra, lab, U, summary):
             ax.axhline(THETA, color="0.5", ls=":", lw=0.8, label=rf"warning $\theta={THETA}$")
             ax.axhline(1.0, color="0.7", ls="--", lw=0.6, label="chance level")
             ax.set_yscale("log")
-            ax.set_ylim(0.01, 12)
+            ax.set_ylim(0.01, 60)
             if j == 0:
                 ax.set_ylabel("error / chance level")
         else:
@@ -422,6 +422,11 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
     ax.set_xlabel(r"threshold $\theta$ (× chance)" if calib == "chance" else r"threshold $k$ (σ)")
     ax.set_ylabel("median lead (steps)")
     ax.set_title("(b) threshold sweep", fontsize=8, loc="left")
+    # metric legend (line colours = box colours in (a), not the game colours); room made below the curves
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo - 0.9 * (hi - lo), hi)
+    ax.legend(fontsize=4.3, loc="lower left", ncol=2, handlelength=1.2, columnspacing=0.6, framealpha=0.9,
+              borderpad=0.3, labelspacing=0.25)
 
     ax = axes[2]
     names = metric_names + (["obj"] if "obj" in set(auc.metric) else [])

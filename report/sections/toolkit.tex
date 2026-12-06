@@ -24,7 +24,7 @@ spectra are directly comparable.
 with a Dirichlet kernel whose side lobes decay only as $1/k$ in amplitude; energy at a frequency that does not
 fall on a DFT bin leaks into every bin. The Hann window's side lobes decay as $1/k^3$. For an off-bin tone at
 $k=8.5$, the fraction of energy more than three bins away from the tone is $6.6\%$ without a window and
-$3.8\times10^{-4}$ with Hann (Fig.~\ref{fig:validation}f), at the cost of widening the main lobe to $\pm1$ bin.
+$3.8\times10^{-4}$ with Hann (Fig.~\ref{fig:validation}f), at the cost of doubling the main-lobe width (to $\pm2$ bins null to null).
 (Removing the frame mean \emph{before} windowing leaves a small residual DC term shaped like the window's
 transform, visible at $r=1$ in Fig.~\ref{fig:validation}f; it is negligible next to the low-band power of real
 frames.)
@@ -78,8 +78,10 @@ sums are quadratic forms in the samples, we evaluate them exactly from the Gram 
 $[T,4096]$ video, which makes the 500-step computation cheap. The full set of per-frame metrics for a 500-step
 sequence takes under one second on a 4-core CPU.
 
-\paragraph{Early-warning rule.}
-For a metric $x$ with degradation direction $s\in\{+1,-1\}$ (e.g.\ $+1$ for MSE and $D$, $-1$ for SSIM and
+\paragraph{Early-warning rule (baseline version).}
+The toolkit implements the proposal's rule, described here. Section~\ref{sec:rq2} replaces both its calibration and its
+break label, because on DIAMOND rollouts the early baseline is already contaminated and the SSIM break never fires; this
+rule is kept there as a robustness check. For a metric $x$ with degradation direction $s\in\{+1,-1\}$ (e.g.\ $+1$ for MSE and $D$, $-1$ for SSIM and
 $\rho_b$), we pool all sequences of a game over steps $5\le t\le25$ to obtain a baseline mean $\mu$ and standard
 deviation $\sigma$. The metric \emph{crosses} at the first $t\ge4$ for which $s\,(x[t]-\mu)>k\sigma$ holds for
 $5$ consecutive steps ($k=3$); NaNs break a run. A rollout \emph{breaks} at the first $t\ge4$ at which SSIM stays
@@ -95,10 +97,10 @@ fields with $P\propto r^{-\alpha}$ give fitted log--log slopes over $2\le r\le24
 $-0.99$, $-2.02$, $-3.08$ for $\alpha=1,2,3$ with the Hann window ($-0.99$, $-1.96$, $-2.95$ without),
 within the $\pm0.2$ tolerance. (iii)~By the convolution theorem a Gaussian blur of width $\sigma$ multiplies the
 spectrum by $|H|^2=e^{-(2\pi\sigma r/N)^2}$; on white noise the measured ratio matches this to within
-$0.016$ ($\sigma=0.7$) and $0.045$ ($\sigma=1.5$) in absolute log units wherever $|H|^2>10^{-3}$, and per
+$0.016$ ($\sigma=0.7$) and $0.045$ ($\sigma=1.5$) in absolute log units without a window ($0.032$ and $0.088$ with Hann) wherever $|H|^2>10^{-3}$, and per
 DFT bin to $10^{-6}$ relative. (iv)~Weak period-2 and period-4 patterns (amplitude $0.03$) added to $1/f^2$
 noise, mimicking the grid artefacts of transposed-convolution upsampling~\cite{durall2020watch}, are found by
-our ring-normalised peak detector exactly at $(\pm32,\pm32)$, $(0,-32)$, $(0,\pm16)$ and $(\pm16,\pm16)$,
+our ring-normalised peak detector exactly at $(-32,-32)$, $(0,-32)$, $(0,\pm16)$ and $(\pm16,\pm16)$,
 ranked above all other local maxima; on clean noise it reports nothing in the test seed (about $0.5$ spurious
 weak pairs per map on average at $z=4$).
 
