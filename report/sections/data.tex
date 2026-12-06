@@ -94,4 +94,82 @@ Breakout, 6/20 Pong and 20/20 Boxing sequences break, with median break steps 30
 (\texttt{results/break\_labels.csv}, column \texttt{auto\_break\_chance}). Two caveats apply. First, DIAMOND was trained with
 episodes cut at every lost life, so it never saw a Breakout life-loss transition, while 15 of our 20 real Breakout
 sequences lose at least one life (30 losses, logged in \texttt{results/rollout\_events.csv}). Second, contact sheets
-for all 60 sequences are provided for optional hand labelling.
+for all 60 sequences are provided for optional hand labelling. Because SSIM thresholds are tied to pixel similarity,
+which is also what several of our metrics measure, our primary labels are the object-tracking breaks below.
+
+\subsection{Object-tracking break labels}
+\label{sec:objbreaks}
+SSIM fails as a break criterion here because it averages structure over the whole frame. In these games most
+of the frame is static background (bricks, walls, field, ring), so a rollout that has lost the ball, swapped the paddle
+positions or erased a boxer still scores $\mathrm{SSIM}>0.8$. We therefore label breaks by \emph{game state}, using a tracker
+that never looks at pixel similarity between the two videos (\texttt{spectral\_forensics/tracking.py}). The key objects are
+the Breakout ball and paddle, the Pong ball, agent paddle and CPU paddle, and the two Boxing boxers. They are found
+independently in each real and generated frame inside fixed play-area regions that exclude the score bar, walls and the
+brick wall. Downsampling blends a sub-pixel sprite with the background, so each pixel $p$ is modelled as
+$p \approx b + \alpha(c-b)$ for background colour $b$ and object colour $c$ (both read off the real frames). A pixel is
+assigned to the object colour whose blend line it is nearest to, provided $\alpha\ge0.3$ and the residual is below
+40 RGB units, which absorbs DIAMOND's colour drift. Each object is then the 8-connected component with the largest
+$\alpha$-mass inside an empirically set size range, and its position is the $\alpha$-weighted centroid.
+
+\paragraph{Validation on real frames.}
+Counting absences next to a region boundary or another object as legitimate (the ball out of play, inside the brick wall,
+behind a Pong wall, or merged with the paddle on contact), the detection rate is 98.6\% for the Breakout ball, 99.8\% for the
+Pong ball and 100\% for every paddle and both boxers. Raw rates, which include those legitimate absences, are 88.3\% and
+79.6\% for the two balls. Per-step centroid displacements are bounded: the Breakout ball moves a median of 2.7~px per step
+(maximum 5.6) and the Pong ball 2.9~px (99th percentile 5.9), the Boxing boxers move at most 3.9 and 7.7~px per step, and fewer
+than 0.3\% of Pong steps move more than 8~px (fast balls and one respawn). We also audited every frame where an object is
+present in real but missing in gen with a deliberately loose detector. Only 7 Breakout, 2 Pong and 2 Boxing frames had a blob
+within 4~px of the real position, so the ``missing in gen'' failures are DIAMOND's doing, not the tracker's. For example, the
+generated black boxer is absent in 81\% of the frames where the real one is present. Visual spot checks of 9 sequences
+(Fig.~\ref{fig:tracking}) agree.
+
+\paragraph{Break rule.}
+An object \emph{fails} at step $t$ if it is present in the real frame and is either missing from the generated frame or its
+centroid is more than $d$ pixels away. Objects absent in the real frame are skipped. If the object that was failing is
+briefly absent in the real frame (at most 3 steps, e.g.\ the ball merged with the paddle), the step is neutral: it neither
+counts toward nor resets the run. \texttt{object\_break} is the first $t\ge4$ that starts 10 failing steps. We use $d=4$~px,
+which is 10 native pixels and about 1.5 steps of ball motion. For objects already visible in the context frames, the
+early errors ($t\in[4,14]$) are far below $d$: the 90th percentile is 0.01~px for the paddles and 2.9 and 4.2~px for the white and
+black boxer. The large early ball errors (median 16~px in Breakout, 3.3~px in Pong) are genuine divergences, not tracking
+noise. By comparison, the same tracker between two \emph{different} real episodes gives a median maximum object error of 20.7,
+24.3 and 7.9~px (\texttt{results/chance\_metrics\_\{game\}.csv}, which calibrates every per-step metric at chance level on 40
+real-vs-real pairs per game).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Game & $d=3$ & $d=4$ & $d=6$ & $d=8$ \\
+\midrule
+Breakout & 17/20, 6 & 17/20, 6 & 17/20, 6 & 17/20, 7 \\
+Pong     & 20/20, 13 & 20/20, 13 & 20/20, 20.5 & 20/20, 28.5 \\
+Boxing   & 20/20, 18.5 & 20/20, 18.5 & 20/20, 22.5 & 20/20, 28.5 \\
+\bottomrule
+\end{tabular}
+\caption{Object-tracking breaks: sequences that break, and the median break step (\texttt{results/break\_labels.csv}).}
+\label{tab:objbreaks}
+\end{table}
+
+\paragraph{Results.}
+Table~\ref{tab:objbreaks} shows that the labels are early and robust to $d$ in Breakout, and shift moderately with $d$ in
+Pong and Boxing. The trigger is the ball in all 17 Breakout breaks and 19 of the 20 Pong breaks, and a boxer in Boxing (the
+black boxer in 16 of 20). The early Breakout and Pong breaks have a specific cause: the serve. In Breakout the generated ball
+always appears at the same spot ($x\approx7$, row 38), while the real serve position depends on emulator state that is
+invisible in the 4 context frames. 9 of the 17 Breakout breaks fall at $t\le6$, and 6 more at $t=13$, at the first paddle
+return. In Pong the generated serve runs a few frames early or late, which at 2.9~px per step quickly exceeds $d$. Only 1 of
+the 17 Breakout breaks lies within $\pm10$ steps of a life loss, so the life-loss confound does not drive these labels. Two
+sequences break late, at $t=180$ and $232$, after tracking the real ball for well over 100 steps. We also provide an
+exploratory variant, \texttt{object\_break\_acq}, in which an object can only fail after it has been matched within $d$ for 3
+consecutive steps since entering play, which discounts unpredictable serves. It is fragile: two wrong trajectories that cross
+slowly also satisfy it, and its medians jump with $d$ (Breakout: 144, 19, 107 and 112 steps for $d=3,4,6,8$). We therefore
+treat \texttt{object\_break} as the primary label. The tracker's remaining blind spots are a ball half inside a Pong wall, a
+black boxer split by the white boxer's arm (0.4\% of frames) and a paddle mostly hidden behind a wall. Each lasts only a few
+steps, so the 10-step persistence rule absorbs it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figures/figS3_tracking_examples.pdf}
+\caption{Tracked centroids (cyan: real, magenta: DIAMOND) for one sequence per game. A red frame marks steps at or after
+\texttt{object\_break} ($d=4$).}
+\label{fig:tracking}
+\end{figure}
