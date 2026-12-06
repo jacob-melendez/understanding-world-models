@@ -195,3 +195,26 @@ Batched over B on CPU. Set torch threads to the number of cores.
 `https://download.pytorch.org/whl/cpu` and DIAMOND's other dependencies, clones DIAMOND to `third_party/diamond`
 (pinned commit) and `pip install -e .` this package. The network allows huggingface.co (and its CDNs),
 download.pytorch.org, GitHub and PyPI.
+
+---
+
+## 4. Changelog (integrator amendments, Dec 6)
+
+1. **Break labels (supersedes the §2.2 effective-label rule).** The SSIM < 0.5 rule labelled 0 of 60 DIAMOND rollouts as broken:
+   static backgrounds keep SSIM ≥ 0.74. `results/break_labels.csv` now also has:
+   * `auto_break_chance`: `auto_break(ssim, thresh=chance_g)`, where chance_g is the median real-vs-real SSIM per game
+     (`results/break_thresholds.json`). Used for the **secondary** RQ2 analysis only.
+   * `object_break` (d = 4 px), `object_break_d3/_d6/_d8`, `object_break_obj`, `near_life_loss`: the object-tracking
+     label (`spectral_forensics/tracking.py`, no pixel-similarity metric involved), the **primary** label.
+   * Effective label = `manual_break` if present, else `object_break`.
+2. **Warning calibration (supersedes `BASELINE_STEPS` as the primary rule).** Failures start inside the 5–25 baseline window
+   (Boxing degrades from t ≈ 6, and Pong has a static pre-serve phase followed by a jump at t = 10). The primary RQ2
+   calibration is therefore the chance level: u_m(t) = err_m(t) / c_m(t), where c_m(t) is the median error between real
+   frames of two different episodes (`results/chance_metrics_{game}.csv`). A metric warns at the first t ≥ 4 with u > 0.5 for
+   5 steps. The baseline-kσ rule (`early_warning.lead_times`) is kept as a secondary analysis.
+3. **S1 behaviour notes (accepted):** the flicker baseline uses t = 31–51 because flicker is undefined before t = 31;
+   `find_periodic_peaks(..., min_ring=64)` pools neighbouring rings; the extra helpers listed in `CONTRACT_CHANGES_S1.md` are accepted.
+4. **S2 extra files (accepted):** `results/rollout_manifest.csv`, `pairing_check.json`, `rollout_events.csv`,
+   `break_thresholds.json`, `chance_metrics_{game}.csv`, `object_tracks_{game}.csv`, `scripts/00_pairing_check.py`,
+   `02b_chance_metrics.py` and `03b_object_breaks.py`.
+5. **S4 extra files (accepted):** `fig5_correction_pong.*`, `fig5_correction_synthetic.*`, `results/correction_*`.
