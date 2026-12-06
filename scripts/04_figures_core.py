@@ -57,8 +57,11 @@ METRIC_COLORS = {"mse": COLORS["mse"], "ssim": COLORS["ssim"], "drift": COLORS["
 THETAS = (0.25, 0.5, 0.75)
 THETA = 0.5
 KS = (2.0, 3.0, 4.0)
-LABEL_SOURCES = {"object": "object_break", "chance_ssim": "auto_break_chance", "ssim05": "auto_break",
+LABEL_SOURCES = {"ctrl": "ctrl_break", "ctrl_d3": "ctrl_break_d3", "ctrl_d6": "ctrl_break_d6",
+                 "ctrl_d8": "ctrl_break_d8",
+                 "object": "object_break", "chance_ssim": "auto_break_chance", "ssim05": "auto_break",
                  "object_d3": "object_break_d3", "object_d6": "object_break_d6", "object_d8": "object_break_d8"}
+CONTROLLED = {"Breakout": ["paddle"], "Pong": ["agent_paddle"], "Boxing": ["white_boxer"]}
 ROLL = 21
 
 
@@ -84,11 +87,12 @@ def error_frame(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def object_error(tracks: pd.DataFrame) -> pd.DataFrame:
-    """Max key-object centroid error per (seq, t); a missing gen object counts as NaN-free large error is NOT
-    imputed here (the label rule handles absence); NaN when no object is present in both frames."""
-    e = tracks.groupby(["seq", "t"])["err_px"].max().reset_index().rename(columns={"err_px": "obj_err"})
-    return e
+def object_error(tracks: pd.DataFrame, game: str) -> pd.DataFrame:
+    """Per (seq, t): obj_err = max centroid error over all key objects; ctrl_err = error of the action-controlled
+    object. Both are NaN when no object is present in both frames (absence is handled by the label rule, not imputed)."""
+    e = tracks.groupby(["seq", "t"])["err_px"].max().rename("obj_err")
+    c = tracks[tracks.obj.isin(CONTROLLED.get(game, []))].groupby(["seq", "t"])["err_px"].max().rename("ctrl_err")
+    return pd.concat([e, c], axis=1).reset_index()
 
 
 def load(games):
@@ -97,7 +101,7 @@ def load(games):
         m = pd.read_csv(RES / f"metrics_{g}.csv")
         trk = RES / f"object_tracks_{g}.csv"
         if trk.exists():
-            m = m.merge(object_error(pd.read_csv(trk)), on=["seq", "t"], how="left")
+            m = m.merge(object_error(pd.read_csv(trk), g), on=["seq", "t"], how="left")
         metrics[g] = m
         spectra[g] = dict(np.load(RES / f"mean_spectra_{g}.npz"))
         cf = RES / f"chance_metrics_{g}.csv"
@@ -266,15 +270,16 @@ def fig1_drift(games, metrics, spectra, lab, U, summary):
         df = metrics[g]
         if U is not None:
             ug = U[U.game == g]
-            for m in ["drift", "mse", "ssim"] + (["obj"] if "obj" in ug.columns else []):
+            for m in ["drift", "mse", "ssim"]:
                 t, med, lo, hi = per_t(ug.dropna(subset=[m]), m)
                 ls = "-." if m == "obj" else "-"
                 ax.plot(t, med, color=METRIC_COLORS[m], lw=1.1, ls=ls, label=METRIC_LABELS[m])
                 if m != "obj":
                     ax.fill_between(t, lo, hi, color=METRIC_COLORS[m], alpha=0.15, lw=0)
             ax.axhline(THETA, color="0.5", ls=":", lw=0.8, label=rf"warning $\theta={THETA}$")
-            ax.axhline(1.0, color="0.7", ls="--", lw=0.6)
-            ax.set_ylim(0, 2.0)
+            ax.axhline(1.0, color="0.7", ls="--", lw=0.6, label="chance level")
+            ax.set_yscale("log")
+            ax.set_ylim(0.01, 12)
             if j == 0:
                 ax.set_ylabel("error / chance level")
         else:
@@ -290,11 +295,11 @@ def fig1_drift(games, metrics, spectra, lab, U, summary):
         if brk.notna().any():
             ax.axvline(brk.median(), color="k", ls="--", lw=0.8, label="median break")
         ax.set_xlabel("rollout step $t$")
-        if j == n - 1:
-            ax.legend(fontsize=5.5, loc="upper right")
         summary["rq1"][g]["drift_median_at_t"] = {str(h): float(df.loc[df.t == h, "drift"].median()) for h in hs}
         summary["rq1"][g]["mse_median_at_t"] = {str(h): float(df.loc[df.t == h, "mse"].median()) for h in hs}
-    fig.tight_layout()
+    h, l_ = axes[1, 0].get_legend_handles_labels()
+    fig.legend(h, l_, loc="lower center", ncol=len(l_), fontsize=6.5, frameon=False)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
     savefig(fig, "fig1_drift_vs_horizon")
     plt.close(fig)
 
@@ -333,7 +338,9 @@ def fig2_band_map(games, metrics, err, U, summary, tbin=10):
 
         # which band departs first: crossing rule per band on (a) 1-corr_b and (b) |log2 share ratio|
         out = {}
-        for kind in ("corr", "share"):
+        # only the band-limited correlation: the low-band share is ~0.99 in every frame, so its chance level is ~0
+        # and a chance-normalised share error is ill-conditioned (the share log-ratio is shown descriptively instead)
+        for kind in ("corr",):
             cols = [f"{kind}_{b}" for b in BAND_NAMES]
             if U is not None:
                 C = crossings_chance(U[U.game == g], cols, THETA)
@@ -396,7 +403,7 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
     ax.set_xticks(range(len(metric_names)), [METRIC_LABELS[m] for m in metric_names], rotation=40, ha="right",
                   fontsize=6.5)
     ax.set_ylabel("lead time (steps before break)")
-    ax.legend(fontsize=5.5, loc="lower left", markerscale=2)
+    ax.legend(fontsize=5.5, loc="upper right", markerscale=2, framealpha=0.9)
     ax.set_title("(a) lead time", fontsize=8, loc="left", pad=14)
 
     ax = axes[1]
@@ -518,7 +525,7 @@ def main():
     else:
         U = None
         print("NOTE: no chance_metrics files; using the baseline-k-sigma calibration only")
-    primary = "object" if "object_break" in labels.columns else "chance_ssim"
+    primary = next(s_ for s_ in ("ctrl", "object", "chance_ssim") if LABEL_SOURCES[s_] in labels.columns)
     lab = effective_break(labels, primary)
     summary = {"games": games, "primary_label": primary, "primary_calibration": calib,
                "theta": THETA, "persist": ew.PERSIST, "rq1": {g: {} for g in games}, "rq2": {}, "supp": {}}
@@ -531,6 +538,11 @@ def main():
         b = labels[(labels.game == "Breakout") & labels["object_break"].notna()]
         summary["rq1"]["Breakout"]["object_breaks_near_life_loss"] = {
             "n": int(b["near_life_loss"].astype(str).str.lower().isin(["true", "1", "1.0"]).sum()), "of": int(len(b))}
+    if "object_break" in labels.columns:
+        summary["rq1"]["serve_floor"] = {
+            g: {"n_object_break": int(labels.loc[labels.game == g, "object_break"].notna().sum()),
+                "n_at_t_le_25": int((labels.loc[labels.game == g, "object_break"] <= 25).sum()),
+                "median_object_break": q(labels.loc[labels.game == g, "object_break"], 50)} for g in games}
     if "object_break_obj" in labels.columns:
         summary["rq1"]["trigger_objects"] = labels.dropna(subset=["object_break"]).groupby(
             ["game", "object_break_obj"]).size().unstack(fill_value=0).to_dict(orient="index")
