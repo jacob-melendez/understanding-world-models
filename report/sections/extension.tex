@@ -1,1 +1,114 @@
-% owner: S3 (aliasing extension)
+% owner: S3 (aliasing extension). All numbers from results/aliasing.json (scripts/05_aliasing_extension.py).
+\section{Extension: Temporal Aliasing in a Learned Predictor}
+\label{sec:extension}
+
+Atari world models such as DIAMOND~\cite{alonso2024diamond} see every fourth emulator frame
+(frame skip 4~\cite{machado2018revisiting}), so in time they are sampling systems. Any motion faster
+than half their frame rate aliases. We ask whether a learned next-frame predictor learns the aliased
+motion as if it were real, using a wagon wheel, where the answer can be computed in closed form.
+
+\paragraph{Sampling theory.}
+A wheel with $N$ identical spokes turning at $f_r$ rev/s looks the same after $1/N$ of a turn. Its
+image is therefore periodic in time with fundamental $N f_r$, and every pixel's intensity contains
+only the harmonics $kNf_r$. Sampling at $f_s$ frames/s replicates that spectrum at multiples of
+$f_s$~\cite{oppenheim1997signals}. We define the normalised rate $\nu = N f_r/f_s$, in spoke periods
+per frame, so the Nyquist limit is $\nu=\tfrac12$. The spoke pattern advances by $\nu$ spoke periods
+per frame, but only the advance modulo one spoke period can be observed. The apparent rate is the
+folded rate
+\[
+\nu_{\text{alias}}(\nu) = \nu - \lfloor \nu + \tfrac12 \rfloor \in [-\tfrac12, \tfrac12),
+\]
+a sawtooth: the wheel seems to slow down, stop at $\nu=1$ and turn backwards for
+$\tfrac12<\nu<1$. This is the wagon-wheel effect. For an exactly $N$-fold symmetric wheel, the
+impulse-sampled videos at $\nu$ and at $\nu_{\text{alias}}$ are pixel-for-pixel identical. That is
+verified in the unit tests.
+
+\paragraph{Motion blur as a box filter.}
+A camera with a 100\% shutter integrates over the whole frame interval $\tau = 1/f_s$, which
+convolves the continuous-time video with a box of width $\tau$ before sampling. By the convolution
+theorem, the spoke harmonic at $f = kNf_r$ is multiplied by
+$\mathrm{sinc}(f\tau) = \sin(\pi k\nu)/(\pi k\nu)$. This is an imperfect anti-alias filter for three
+reasons:
+(i) at Nyquist it still passes $|\mathrm{sinc}(\tfrac12)| = 2/\pi = 0.64$ of the amplitude;
+(ii) its first zero is at $f_s$ ($\nu=1$), not at $f_s/2$;
+(iii) its sidelobes return, peaking at $0.22$ near $\nu = 1.43$.
+Blur also leaves the folded \emph{phase} advance unchanged. Every frame passes through the same
+LTI filter, so the frame-to-frame shift of whatever spoke energy survives is still
+$\nu_{\text{alias}}$. Blur can only attenuate the aliased component; it cannot unfold it.
+
+\paragraph{Setup.}
+\emph{Renderer:} a $32\times32$ grayscale wheel with $N\in\{3,4,5,6,8\}$ spokes (30\% duty), a hub
+and a rim, anti-aliased by $4\times4$ spatial supersampling. It is exactly $N$-fold symmetric, with
+no marker. Frame $k$ is drawn at angle $\theta_0 + 2\pi\nu k/N$.
+\emph{Blur:} each frame is the mean of $M=16$ sub-renders at the midpoints of
+$[t_k, t_k+1/f_s]$. That gives a Dirichlet kernel $\sin(\pi\nu)/(M\sin(\pi\nu/M))$, within $0.005$ of
+the sinc.
+\emph{Predictor:} a small U-Net (297k parameters). Its input is four frames, matching DIAMOND's
+context, plus two CoordConv channels~\cite{liu2018coordconv}, because rotation is a
+position-dependent flow. The encoder has 32/64/64 channels and goes down to $8\times8$, with skips;
+the output is a sigmoid. It is trained with MSE and Adam (one-cycle LR, peak $2\times10^{-3}$) for 8
+epochs on 24\,000 random clips with $\nu\sim\mathcal U[0,1.5]$, random $N$ and random $\theta_0$.
+One model is trained per condition (impulse, blur), each with the same architecture, seed and clip
+parameters. Training takes 5.5--6.3 minutes per model on 4 CPUs.
+\emph{Rate estimator:} each frame is resampled onto a polar grid over an annulus that excludes hub
+and rim, then averaged over radius to give an angular profile $p(\phi)$. Only the angular harmonics
+that are multiples of $N$ are kept. The two profiles are cross-correlated circularly with an FFT
+zero-padded $32\times$ for sub-bin lag, and the lag is wrapped to $[-\tfrac12,\tfrac12)$ spoke
+periods. On rendered pairs its error is below $0.0035$ spoke periods for $|\nu_{\text{alias}}|<0.45$.
+It returns NaN when the $N$-th harmonic falls below 2\% of a static wheel's. Without that guard, a
+spoke-less frame locks onto the 4-fold structure of the pixel grid.
+\emph{Evaluation:} 61 values of $\nu$ in $[0,1.5]$, each with 5 spoke counts and 4 values of
+$\theta_0$, for 20 clips per $\nu$. The predicted rate is the circular mean over clips of
+estimate(last input frame, CNN prediction). Spoke contrast is the $N$-th harmonic amplitude of the
+prediction relative to that of a static impulse frame.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig4_aliasing_fold.pdf}
+  \caption{Temporal aliasing in a learned next-frame predictor.
+  (a)~Rotation rate implied by the CNN's prediction (circular mean $\pm$ s.d.\ over 20 clips) against
+  the true rate $\nu=Nf_r/f_s$. Both models trace the fold $\nu_{\text{alias}}$ (dashed), not the
+  true rate (dotted); impulse points at $\nu=0.5$ and $1.5$ sit at $+0.5\equiv-0.5$.
+  (b)~Spoke contrast of the prediction. The impulse model keeps full contrast at every $\nu$. The
+  blur model reproduces the box filter's $|\mathrm{sinc}(\nu)|$ and the true blurred frames.
+  (c)~Example input frames.}
+  \label{fig:aliasing}
+\end{figure}
+
+\paragraph{Results.}
+Final train/validation MSE is $8.4\times10^{-4}$ / $8.5\times10^{-4}$ for the impulse model and
+$3.7\times10^{-4}$ / $3.8\times10^{-4}$ for the blur model. Validation MSE after the first epoch
+was $3.0\times10^{-2}$ and $1.2\times10^{-2}$.
+\textbf{The impulse model learns the fold exactly} (Fig.~\ref{fig:aliasing}a). Over the grid points
+with $|\nu_{\text{alias}}|<0.45$, the correlation of its predicted rate with $\nu_{\text{alias}}$ is
+$1.000$ and the mean absolute error is $4\times10^{-4}$ spoke periods. Its correlation with the true
+rate is $0.15$. Every clip is within $0.05$ of the fold at every $\nu$, and above Nyquist the
+predicted wheel turns backwards: at $\nu=0.8$ it predicts $-0.200$. Its spokes stay sharp (mean
+relative contrast $0.995$ above Nyquist). The model has no way to do otherwise: under $N$-fold
+symmetry the true continuation of a clip at $\nu$ is identical to that at $\nu_{\text{alias}}$, so
+the MSE-optimal predictor \emph{must} alias.
+
+\textbf{Blur does not unfold the motion; it suppresses it.} The blur model's predicted rate also
+follows the fold, with correlation $0.995$ with $\nu_{\text{alias}}$ and $0.18$ with $\nu$. The mean
+absolute error is $8\times10^{-4}$ below Nyquist and $5\times10^{-3}$ for $0.55<\nu<0.9$. What blur
+changes is the \emph{energy} of the aliased motion (Fig.~\ref{fig:aliasing}b). The predicted
+spoke contrast follows $|\mathrm{sinc}(\nu)|$ closely, with a mean gap of $0.008$ from the true
+blurred frames. It is $0.636$ at $\nu=0.5$ ($2/\pi=0.637$), $0.236$ at $\nu=0.8$, $0.002$ at $\nu=1$,
+where the spokes vanish and the rate is undefined (NaN), and $0.217$ at the sidelobe peak
+$\nu=1.425$. Averaged over $\nu>0.5$, the blurred model keeps $0.217$ of the spoke contrast
+($|\mathrm{sinc}|$ predicts $0.225$), against $0.995$ for the impulse model. Near the null the
+estimate becomes unreliable: at $\nu=0.95$ only 10\% of clips are within $0.05$ of the fold, and at
+$\nu=1.05$ only 55\%. In the sidelobe ($1<\nu<1.5$), the backward-turning aliased motion comes back
+at about a fifth of full contrast. A box shutter is therefore a weak anti-alias filter: it removes
+the aliased motion only where its sinc has a zero.
+
+\paragraph{Implication for Atari world models.}
+With frame skip 4, DIAMOND's agent-step rate is a quarter of the emulator's 60\,Hz, i.e.\ 15\,Hz, so
+any periodic sprite motion faster than 7.5 cycles/s aliases. Such motion includes animation cycles,
+blinking, and fast balls on a periodic background. Atari frames are not motion-blurred (frame skip
+in ALE returns the last frame or a max over the last two, not an average), so the impulse case
+applies. Our experiment shows that a predictor trained only on such samples learns the folded
+dynamics with full confidence. Nothing in its output marks the motion as aliased, and no amount of
+data can fix it, because the information was destroyed at sampling. Averaging the skipped frames
+would act as the box filter above. It would attenuate, not remove, the aliased components, at the
+cost of smearing the slow motion that matters for control.
