@@ -1,0 +1,338 @@
+{
+  "Breakout": {
+    "real_validation": {
+      "ball": {
+        "raw_detection_rate": 0.8832,
+        "detection_rate_excl_legit": 0.9858243107489675,
+        "n_absence_runs": 587,
+        "n_unexplained_runs": 60,
+        "unexplained_frames": 127,
+        "step_disp_median": 2.6870109060800074,
+        "step_disp_p99": 5.296417616285766,
+        "step_disp_max": 5.636507142847077,
+        "frac_steps_disp_gt8": 0.0
+      },
+      "paddle": {
+        "raw_detection_rate": 1.0,
+        "detection_rate_excl_legit": 1.0,
+        "n_absence_runs": 0,
+        "n_unexplained_runs": 0,
+        "unexplained_frames": 0,
+        "step_disp_median": 1.554517827463248,
+        "step_disp_p99": 9.47924840449075,
+        "step_disp_max": 9.936649442124661,
+        "frac_steps_disp_gt8": 0.10841683366733466
+      }
+    },
+    "early_error_px": {
+      "ball": {
+        "n": 216,
+        "p50": 16.096096544673223,
+        "p90": 39.0000005456777,
+        "p99": 48.387105744407506,
+        "frac_gt4": 0.6574074074074074,
+        "frac_missing_in_gen": 0.0
+      },
+      "paddle": {
+        "n": 220,
+        "p50": 0.0033194171295104517,
+        "p90": 0.00712618891652675,
+        "p99": 0.03426928262026376,
+        "frac_gt4": 0.0,
+        "frac_missing_in_gen": 0.0
+      },
+      "_all": {
+        "n": 436,
+        "p50": 0.00712618891652675,
+        "p90": 29.00000431585203,
+        "p99": 48.387105744407506,
+        "frac_gt4": 0.3256880733944954
+      }
+    },
+    "breaks": {
+      "d3": {
+        "n_break": 17,
+        "n_seq": 20,
+        "median": 6.0,
+        "q25": 4.0,
+        "q75": 23.0
+      },
+      "d4": {
+        "n_break": 17,
+        "n_seq": 20,
+        "median": 6.0,
+        "q25": 4.0,
+        "q75": 23.0
+      },
+      "d6": {
+        "n_break": 17,
+        "n_seq": 20,
+        "median": 6.0,
+        "q25": 4.0,
+        "q75": 23.0
+      },
+      "d8": {
+        "n_break": 17,
+        "n_seq": 20,
+        "median": 7.0,
+        "q25": 4.0,
+        "q75": 23.0
+      },
+      "acq_d3": {
+        "n_break": 14,
+        "n_seq": 20,
+        "median": 23.5
+      },
+      "acq_d4": {
+        "n_break": 16,
+        "n_seq": 20,
+        "median": 74.0
+      },
+      "acq_d6": {
+        "n_break": 16,
+        "n_seq": 20,
+        "median": 75.0
+      },
+      "acq_d8": {
+        "n_break": 17,
+        "n_seq": 20,
+        "median": 23.0
+      },
+      "trigger_objects_d4": {
+        "ball": 17
+      },
+      "near_life_loss_d4": 1,
+      "near_life_loss_acq_d4": 0,
+      "n_seq_with_life_loss": 15
+    }
+  },
+  "Pong": {
+    "real_validation": {
+      "ball": {
+        "raw_detection_rate": 0.796,
+        "detection_rate_excl_legit": 0.9979939819458375,
+        "n_absence_runs": 232,
+        "n_unexplained_runs": 1,
+        "unexplained_frames": 16,
+        "step_disp_median": 2.8906024489214697,
+        "step_disp_p99": 5.852315795651658,
+        "step_disp_max": 59.50840276801251,
+        "frac_steps_disp_gt8": 0.001422843099210969
+      },
+      "agent_paddle": {
+        "raw_detection_rate": 0.9999,
+        "detection_rate_excl_legit": 1.0,
+        "n_absence_runs": 1,
+        "n_unexplained_runs": 0,
+        "unexplained_frames": 0,
+        "step_disp_median": 1.8607424936817443,
+        "step_disp_p99": 7.026027520403147,
+        "step_disp_max": 7.612670738379111,
+        "frac_steps_disp_gt8": 0.0
+      },
+      "cpu_paddle": {
+        "raw_detection_rate": 0.9342,
+        "detection_rate_excl_legit": 1.0,
+        "n_absence_runs": 108,
+        "n_unexplained_runs": 0,
+        "unexplained_frames": 0,
+        "step_disp_median": 1.8418649001304814,
+        "step_disp_p99": 2.493450251235976,
+        "step_disp_max": 25.113979348615974,
+        "frac_steps_disp_gt8": 0.002490525175961018
+      }
+    },
+    "early_error_px": {
+      "agent_paddle": {
+        "n": 220,
+        "p50": 0.002061664239348937,
+        "p90": 0.00987500456024853,
+        "p99": 0.31896504088375616,
+        "frac_gt4": 0.0,
+        "frac_missing_in_gen": 0.0
+      },
+      "ball": {
+        "n": 50,
+        "p50": 3.2786527863064627,
+        "p90": 6.439936297705589,
+        "p99": 10.713672564353633,
+        "frac_gt4": 0.46,
+        "frac_missing_in_gen": 0.1318181818181818
+      },
+      "cpu_paddle": {
+        "n": 48,
+        "p50": 1.92134143019672,
+        "p90": 3.335133623714025,
+        "p99": 5.905163761323034,
+        "frac_gt4": 0.0625,
+        "frac_missing_in_gen": 0.1409090909090909
+      },
+      "_all": {
+        "n": 318,
+        "p50": 0.005303293144061219,
+        "p90": 3.15977800086853,
+        "p99": 7.52684836019013,
+        "frac_gt4": 0.08176100628930817
+      }
+    },
+    "breaks": {
+      "d3": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 13.0,
+        "q25": 11.0,
+        "q75": 17.25
+      },
+      "d4": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 13.0,
+        "q25": 11.0,
+        "q75": 17.25
+      },
+      "d6": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 20.5,
+        "q25": 12.75,
+        "q75": 33.75
+      },
+      "d8": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 28.5,
+        "q25": 13.0,
+        "q75": 56.0
+      },
+      "acq_d3": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 27.0
+      },
+      "acq_d4": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 27.0
+      },
+      "acq_d6": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 27.0
+      },
+      "acq_d8": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 42.5
+      },
+      "trigger_objects_d4": {
+        "ball": 19,
+        "cpu_paddle": 1
+      }
+    }
+  },
+  "Boxing": {
+    "real_validation": {
+      "white_boxer": {
+        "raw_detection_rate": 1.0,
+        "detection_rate_excl_legit": 1.0,
+        "n_absence_runs": 0,
+        "n_unexplained_runs": 0,
+        "unexplained_frames": 0,
+        "step_disp_median": 1.5832697645642573,
+        "step_disp_p99": 3.022243485518248,
+        "step_disp_max": 3.9171105643527717,
+        "frac_steps_disp_gt8": 0.0
+      },
+      "black_boxer": {
+        "raw_detection_rate": 1.0,
+        "detection_rate_excl_legit": 1.0,
+        "n_absence_runs": 0,
+        "n_unexplained_runs": 0,
+        "unexplained_frames": 0,
+        "step_disp_median": 1.8327653346485762,
+        "step_disp_p99": 4.639388723542227,
+        "step_disp_max": 7.746197638826511,
+        "frac_steps_disp_gt8": 0.0
+      }
+    },
+    "early_error_px": {
+      "black_boxer": {
+        "n": 218,
+        "p50": 0.7775163651732672,
+        "p90": 4.234835054690523,
+        "p99": 9.024585986866752,
+        "frac_gt4": 0.11467889908256881,
+        "frac_missing_in_gen": 0.00909090909090909
+      },
+      "white_boxer": {
+        "n": 220,
+        "p50": 0.08396359979265991,
+        "p90": 2.893183438682831,
+        "p99": 12.134695926785882,
+        "frac_gt4": 0.07272727272727272,
+        "frac_missing_in_gen": 0.0
+      },
+      "_all": {
+        "n": 438,
+        "p50": 0.232670138777458,
+        "p90": 3.839329646914418,
+        "p99": 10.544580948387615,
+        "frac_gt4": 0.09360730593607305
+      }
+    },
+    "breaks": {
+      "d3": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 18.5,
+        "q25": 11.0,
+        "q75": 24.75
+      },
+      "d4": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 18.5,
+        "q25": 11.75,
+        "q75": 27.0
+      },
+      "d6": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 22.5,
+        "q25": 14.5,
+        "q75": 29.25
+      },
+      "d8": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 28.5,
+        "q25": 16.5,
+        "q75": 46.75
+      },
+      "acq_d3": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 18.5
+      },
+      "acq_d4": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 18.5
+      },
+      "acq_d6": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 22.5
+      },
+      "acq_d8": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 28.5
+      },
+      "trigger_objects_d4": {
+        "black_boxer": 16,
+        "white_boxer": 4
+      }
+    }
+  }
+}
