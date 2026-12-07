@@ -6,7 +6,7 @@
 \item \textbf{Scale.} Four games, 20 rollouts each, one world model (DIAMOND's released Atari-100k checkpoints), run on a CPU.
 Only 4 Breakout and 7 Pong rollouts have a controlled-object break, so their per-game RQ2 results are descriptive rather than
 significant, and the pooled tests are dominated by Boxing and Freeway. DIAMOND's CPU generation is not bit-for-bit
-reproducible: a few generated sequences diverged between two runs after 15--71 steps, so every result here is computed from one
+reproducible: some generated sequences diverged between two runs after a few to a few hundred steps, so every result here is computed from one
 fixed set of rollouts (the one that was hand-labelled).
 \item \textbf{Break labels.} The proposal's label (SSIM $<0.5$ for 10 steps) fired in none of the rollouts, because DIAMOND's
 frames stay structurally similar to the real ones even after the game state has diverged. The object-tracking labels that

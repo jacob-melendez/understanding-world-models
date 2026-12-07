@@ -84,5 +84,5 @@ cd report && latexmk -pdf report-v2.tex
 ```
 Scripts 04–06 and the report need only the committed `results/`, apart from the DIAMOND runs inside 06.
 Scripts 01–03b and 07 need the rollouts in `data/`, which are not committed. DIAMOND's CPU generation is not bit-for-bit
-reproducible (a few generated sequences diverge after tens of steps between runs), so the committed `results/` come from one
+reproducible (some generated sequences diverge between runs after a few to a few hundred steps), so the committed `results/` come from one
 fixed set of rollouts, the one that was hand-labelled.
