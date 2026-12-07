@@ -1,0 +1,502 @@
+{
+  "T": 500,
+  "persist": 10,
+  "controlled_object": {
+    "Boxing": "white_boxer"
+  },
+  "censoring": "A missing break (no break within T=500) is censored at T=500 for the medians, the paired difference (spectral - none) and the Wilcoxon test. A break needs 10 persistent steps, so an observed break is always < T; a censored value is a lower bound on the horizon, and Wilcoxon on censored data is approximate.",
+  "test": "two-sided Wilcoxon signed-rank on spectral - none, zero differences dropped (zero_method='wilcox')",
+  "games": {
+    "Boxing": {
+      "chance_ssim": 0.8354909520485747,
+      "labels": {
+        "ctrl_break": {
+          "n_seq": 10,
+          "n_broken": {
+            "none": 10,
+            "spectral": 10
+          },
+          "median_break_observed": {
+            "none": 34.0,
+            "spectral": 42.5
+          },
+          "median_censored": {
+            "none": 34.0,
+            "spectral": 42.5
+          },
+          "mean_censored": {
+            "none": 35.5,
+            "spectral": 34.2
+          },
+          "delta_median": 1.0,
+          "delta_mean": -1.3,
+          "n_improved": 6,
+          "n_unchanged": 2,
+          "n_worse": 2,
+          "n_both_censored": 0,
+          "wilcoxon_p": 0.75,
+          "per_seq": {
+            "none": [
+              35.0,
+              48.0,
+              14.0,
+              76.0,
+              46.0,
+              11.0,
+              50.0,
+              11.0,
+              31.0,
+              33.0
+            ],
+            "spectral": [
+              45.0,
+              7.0,
+              43.0,
+              42.0,
+              47.0,
+              11.0,
+              51.0,
+              11.0,
+              51.0,
+              34.0
+            ],
+            "censored_none": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "censored_spectral": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "ctrl_break_d3": {
+          "n_seq": 10,
+          "n_broken": {
+            "none": 10,
+            "spectral": 10
+          },
+          "median_break_observed": {
+            "none": 31.0,
+            "spectral": 40.0
+          },
+          "median_censored": {
+            "none": 31.0,
+            "spectral": 40.0
+          },
+          "mean_censored": {
+            "none": 31.6,
+            "spectral": 33.3
+          },
+          "delta_median": 4.0,
+          "delta_mean": 1.7,
+          "n_improved": 6,
+          "n_unchanged": 2,
+          "n_worse": 2,
+          "n_both_censored": 0,
+          "wilcoxon_p": 0.7421875,
+          "per_seq": {
+            "none": [
+              31.0,
+              46.0,
+              14.0,
+              76.0,
+              19.0,
+              11.0,
+              44.0,
+              11.0,
+              31.0,
+              33.0
+            ],
+            "spectral": [
+              41.0,
+              7.0,
+              43.0,
+              39.0,
+              47.0,
+              11.0,
+              51.0,
+              11.0,
+              49.0,
+              34.0
+            ],
+            "censored_none": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "censored_spectral": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "ctrl_break_d6": {
+          "n_seq": 10,
+          "n_broken": {
+            "none": 10,
+            "spectral": 10
+          },
+          "median_break_observed": {
+            "none": 40.5,
+            "spectral": 44.5
+          },
+          "median_censored": {
+            "none": 40.5,
+            "spectral": 44.5
+          },
+          "mean_censored": {
+            "none": 44.6,
+            "spectral": 41.1
+          },
+          "delta_median": 3.0,
+          "delta_mean": -3.5,
+          "n_improved": 5,
+          "n_unchanged": 3,
+          "n_worse": 2,
+          "n_both_censored": 0,
+          "wilcoxon_p": 0.90625,
+          "per_seq": {
+            "none": [
+              35.0,
+              109.0,
+              16.0,
+              76.0,
+              46.0,
+              11.0,
+              61.0,
+              12.0,
+              46.0,
+              34.0
+            ],
+            "spectral": [
+              46.0,
+              42.0,
+              43.0,
+              48.0,
+              52.0,
+              11.0,
+              67.0,
+              12.0,
+              56.0,
+              34.0
+            ],
+            "censored_none": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "censored_spectral": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "ctrl_break_d8": {
+          "n_seq": 10,
+          "n_broken": {
+            "none": 10,
+            "spectral": 10
+          },
+          "median_break_observed": {
+            "none": 41.5,
+            "spectral": 45.5
+          },
+          "median_censored": {
+            "none": 41.5,
+            "spectral": 45.5
+          },
+          "mean_censored": {
+            "none": 53.9,
+            "spectral": 42.3
+          },
+          "delta_median": 0.0,
+          "delta_mean": -11.6,
+          "n_improved": 4,
+          "n_unchanged": 2,
+          "n_worse": 4,
+          "n_both_censored": 0,
+          "wilcoxon_p": 0.4765625,
+          "per_seq": {
+            "none": [
+              36.0,
+              110.0,
+              16.0,
+              77.0,
+              47.0,
+              12.0,
+              79.0,
+              12.0,
+              116.0,
+              34.0
+            ],
+            "spectral": [
+              47.0,
+              43.0,
+              44.0,
+              48.0,
+              52.0,
+              12.0,
+              74.0,
+              12.0,
+              56.0,
+              35.0
+            ],
+            "censored_none": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "censored_spectral": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "object_break": {
+          "n_seq": 10,
+          "n_broken": {
+            "none": 10,
+            "spectral": 10
+          },
+          "median_break_observed": {
+            "none": 21.0,
+            "spectral": 16.0
+          },
+          "median_censored": {
+            "none": 21.0,
+            "spectral": 16.0
+          },
+          "mean_censored": {
+            "none": 22.8,
+            "spectral": 18.3
+          },
+          "delta_median": -1.5,
+          "delta_mean": -4.5,
+          "n_improved": 3,
+          "n_unchanged": 2,
+          "n_worse": 5,
+          "n_both_censored": 0,
+          "wilcoxon_p": 0.5390625,
+          "per_seq": {
+            "none": [
+              29.0,
+              46.0,
+              13.0,
+              24.0,
+              15.0,
+              11.0,
+              33.0,
+              11.0,
+              28.0,
+              18.0
+            ],
+            "spectral": [
+              21.0,
+              7.0,
+              18.0,
+              14.0,
+              11.0,
+              11.0,
+              43.0,
+              11.0,
+              25.0,
+              22.0
+            ],
+            "censored_none": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ],
+            "censored_spectral": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "auto_break_chance": {
+          "n_seq": 10,
+          "n_broken": {
+            "none": 8,
+            "spectral": 10
+          },
+          "median_break_observed": {
+            "none": 48.0,
+            "spectral": 13.0
+          },
+          "median_censored": {
+            "none": 57.0,
+            "spectral": 13.0
+          },
+          "mean_censored": {
+            "none": 140.4,
+            "spectral": 14.8
+          },
+          "delta_median": -39.5,
+          "delta_mean": -125.6,
+          "n_improved": 1,
+          "n_unchanged": 0,
+          "n_worse": 9,
+          "n_both_censored": 0,
+          "wilcoxon_p": 0.005859375,
+          "per_seq": {
+            "none": [
+              45.0,
+              51.0,
+              16.0,
+              76.0,
+              27.0,
+              12.0,
+              63.0,
+              500.0,
+              114.0,
+              500.0
+            ],
+            "spectral": [
+              20.0,
+              7.0,
+              20.0,
+              15.0,
+              17.0,
+              11.0,
+              28.0,
+              11.0,
+              10.0,
+              9.0
+            ],
+            "censored_none": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              true,
+              false,
+              true
+            ],
+            "censored_spectral": [
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        }
+      },
+      "object_break_trigger": {
+        "none": {
+          "black_boxer": 8,
+          "white_boxer": 2
+        },
+        "spectral": {
+          "black_boxer": 7,
+          "white_boxer": 3
+        }
+      },
+      "none_vs_main_rollouts": {
+        "ctrl_break": {
+          "n_broken_here": 10,
+          "n_broken_main": 10,
+          "n_same_broken_status": 10,
+          "n": 10
+        },
+        "object_break": {
+          "n_broken_here": 10,
+          "n_broken_main": 10,
+          "n_same_broken_status": 10,
+          "n": 10
+        },
+        "auto_break_chance": {
+          "n_broken_here": 8,
+          "n_broken_main": 10,
+          "n_same_broken_status": 8,
+          "n": 10
+        }
+      }
+    }
+  }
+}

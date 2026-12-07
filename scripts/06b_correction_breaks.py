@@ -16,7 +16,7 @@ the object labels). A missing break (never broke within T) is censored at T for 
 10-step persistence window a break can only start at t <= T - 10, so T is a strict upper bound for an observed break.
 
 Outputs: results/correction_breaks_{game}.csv (game, seq, condition, label columns), results/correction_breaks_summary.json,
-figures/fig5_correction_horizons.{pdf,png}.
+figures/fig5_correction_horizons.{pdf,png}, figures/fig5_correction_boxing_frames.{pdf,png} (frame strip, Boxing seq 0).
 
 Usage:
   python scripts/06b_correction_breaks.py                      # all games with cached rollouts
@@ -220,6 +220,38 @@ def plot(summary: dict, label: str = "ctrl_break", out_name: str = "fig5_correct
     print(f"wrote figures/{out_name}.pdf/png")
 
 
+def plot_frames(game: str = "Boxing", seq: int = 0, T: int = 500, n_seq: int = 10,
+                ts=(4, 15, 30, 45, 60, 100, 200, 400), out_name: str = "fig5_correction_boxing_frames") -> None:
+    """Contact strip of real / none / spectral frames for one cached sequence."""
+    import matplotlib.pyplot as plt
+
+    from spectral_forensics.plotting import FULL_W, savefig, setup_style
+
+    p = cache_paths(game, T, n_seq)
+    if not p["spectral"].exists():
+        return
+    vids = [("real", np.load(p["test"])["real"]), ("none", np.load(p["none"])["gen"]),
+            ("spectral", np.load(p["spectral"])["gen"])]
+    setup_style()
+    fig, ax = plt.subplots(3, len(ts), figsize=(FULL_W, 2.6))
+    for j, t in enumerate(ts):
+        for i, (lab, v) in enumerate(vids):
+            a = ax[i, j]
+            a.imshow(v[seq, t], interpolation="nearest")
+            a.set_xticks([])
+            a.set_yticks([])
+            a.grid(False)
+            for sp in a.spines.values():
+                sp.set_visible(False)
+            if j == 0:
+                a.set_ylabel(lab)
+        ax[0, j].set_title(f"t = {t}")
+    fig.subplots_adjust(wspace=0.04, hspace=0.04)
+    savefig(fig, out_name)
+    plt.close(fig)
+    print(f"wrote figures/{out_name}.pdf/png")
+
+
 # ----------------------------------------------------------------------------------------------------------------------
 def _clean(o):
     if isinstance(o, dict):
@@ -267,6 +299,7 @@ def main():
     args = ap.parse_args()
     if args.plot_only:
         plot(json.loads((RESULTS / "correction_breaks_summary.json").read_text()))
+        plot_frames()
         return
     thresholds = json.loads((RESULTS / "break_thresholds.json").read_text())
     frames = {}
@@ -287,6 +320,7 @@ def main():
                   f"d_med {x['delta_median']:+.1f}  +{x['n_improved']}/={x['n_unchanged']}/-{x['n_worse']}  "
                   f"p={x['wilcoxon_p']}")
     plot(summary)
+    plot_frames()
 
 
 if __name__ == "__main__":
