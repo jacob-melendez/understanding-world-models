@@ -31,11 +31,20 @@ first in 75\% of rollouts, low first in 5\%; Wilcoxon $p=0.004$), and 10.5 vs.\ 
 in none; $p=0.0002$). The mid band falls in between in both games (10 and 12.5). In Breakout the high band departs first in
 3 of 20 rollouts and the low band never does, but 14 of 20 rollouts lose all bands at the same step when the serve diverges, and
 3 never depart (median over the 17 that do: 37 for high, 63 for low and mid; $p=0.11$). The band$\times$horizon maps in Fig.~\ref{fig:bandmap} make the ordering visible: correlation is
-lost from the top band downward. This matches the finding of \citet{li2026freqforcing} for video diffusion models. Qualitatively, it is what the
-convolution theorem predicts if each autoregressive step applies a mild low-pass filter $H(r)$: after $t$ steps the transfer
-function is $H(r)^t$, so the power spectrum is multiplied by $|H(r)|^{2t}$, which suppresses high $r$ first and fastest. We
-did not fit this model, and the data depart from it: it predicts a log power loss that grows linearly in $t$, whereas the
-Breakout high-band loss grows sublinearly ($-0.11$ at $t=100$, $-0.19$ at $t=499$) and Boxing's loss is largely broadband.
+lost from the top band downward. This matches the finding of \citet{li2026freqforcing} for video diffusion models.
+Two course results bear on this ordering. (i)~\emph{Attenuation.} Suppose each autoregressive step acted as an LTI low-pass filter
+with frequency response $H(r)$. Then $t$ steps form a cascade $h*h*\cdots*h$ whose frequency response, by the convolution theorem,
+is $H(r)^t$, and the power spectrum is multiplied by $|H(r)|^{2t}$: $\log P$ falls by $2t\log(1/|H(r)|)$, fastest where $|H|$ is
+smallest, at high $r$. This explains the top-down \emph{power} loss (Fig.~\ref{fig:drift}, top). By Eq.~\eqref{eq:rhophase},
+however, a zero-phase gain that is nearly constant within a band leaves $\rho_b$ unchanged, because correlation is scale-invariant.
+So attenuation decorrelates a band only when the lost detail is replaced by independent content, such as sampler noise. The model
+is also only qualitative: it predicts a log power loss that grows linearly in $t$, whereas the Breakout high-band loss grows
+sublinearly ($-0.11$ at $t=100$, $-0.19$ at $t=499$) and Boxing's loss is largely broadband. (ii)~\emph{Misplacement.} By
+Eq.~\eqref{eq:rhoshift}, a content shift $\mathbf d$ makes $\rho_b$ a power-weighted mean of $\cos(2\pi\mathbf k\cdot\mathbf d/N)$:
+a one-pixel shift of a $1/f^2$ image leaves $\rho_\text{low}\approx0.98$ but drops $\rho_\text{high}$ to about $0.1$, with no
+loss of power at all. The power spectrum tells the two mechanisms apart: attenuation lowers the high-band $P(r)$, misplacement
+leaves it essentially unchanged. In Pong, where the high-band power swings around its real value, the early high-band
+decorrelation is therefore mainly positional; in Breakout and Boxing, where the high-band power falls, attenuation contributes too.
 
 \paragraph{Spectral drift exceeds chance; pixel metrics saturate at it.}
 The bottom row of Fig.~\ref{fig:drift} shows the normalised errors. Once the generated and real trajectories decorrelate,
@@ -57,8 +66,19 @@ therefore temporally low-passed as well: motion is smoothed rather than jittered
 disappearance (Boxing) rather than flicker.
 
 \paragraph{No upsampling peaks.}
-Generative CNNs with transposed-convolution upsampling leave periodic peaks in the spectrum at $N/2$, $N/4$ and so
-on~\citep{durall2020watch}. The mean 2D log spectra (Fig.~\ref{fig:peaks}) show no such grid. The generated-minus-real
+The generated spectra show none of the periodic grid peaks that upsampling layers can leave in generated
+images~\citep{durall2020watch}. Upsampling by 2 first inserts zeros, $x_u[n]=x[n/2]$ for even $n$ and $0$ otherwise, so
+$X_u(e^{j\omega})=X(e^{j2\omega})$: the spectrum is compressed by 2 and an \emph{image} of the baseband (imaging, the dual of
+aliasing) appears centred on $\omega=\pi$, i.e.\ at $k=N/2$ on each axis; a second stage adds images at multiples of $N/4$. The
+interpolation filter that follows must remove them. A stride-2 transposed convolution is zero insertion followed by a learned
+kernel that need not have a null at $\omega=\pi$, so the images of the strong DC and low-frequency content can survive as peaks.
+DIAMOND's U-Net instead upsamples by nearest-neighbour interpolation followed by a convolution. Nearest-neighbour doubling is zero
+insertion followed by the two-tap box $h=[1,1]$, whose frequency response
+\begin{equation}
+  H(e^{j\omega})=1+e^{-j\omega}=2\cos(\omega/2)\,e^{-j\omega/2}
+\end{equation}
+has an exact zero at $\omega=\pi$; two stages give $H(e^{j\omega})H(e^{j2\omega})$, which also vanishes at $\omega=\pm\pi/2$. The
+images of DC therefore fall on nulls and those of nearby low frequencies are strongly attenuated. The mean 2D log spectra (Fig.~\ref{fig:peaks}) show no such grid. The generated-minus-real
 difference is negative almost everywhere (mean natural-log difference $-1.28$, $-0.34$ and $-2.43$ below $r=6$, and $-1.28$, $-1.17$ and $-2.79$ at $r\ge16$, for
 Breakout, Pong and Boxing), and the local maxima our detector flags (24, 17 and 15) lie on or near the $k_x=0$ and $k_y=0$ axes (within one bin, except six peaks two to three bins off the $k_y=0$ axis at
 $|k_x|\approx20$ in Breakout and Pong) at irregular radii (e.g.\ 9, 13, 20 and 29 in Boxing). They reflect axis-aligned game structure (walls, brick rows, ring
