@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from spectral_forensics.tracking import GAME_SPECS, object_break, track_pair  # noqa: E402
 
-GAMES = ["Breakout", "Pong", "Boxing"]
+GAMES = ["Breakout", "Pong", "Boxing", "Freeway"]
 D_PRIMARY = 4.0
 D_ALL = (3.0, 4.0, 6.0, 8.0)
 EARLY = (4, 14)        # inclusive t range used to justify d

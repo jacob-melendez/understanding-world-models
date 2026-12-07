@@ -42,7 +42,7 @@ from spectral_forensics.spectra import BANDS, EPS, find_periodic_peaks
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
-GAMES_ORDER = ["Breakout", "Pong", "Boxing"]
+GAMES_ORDER = ["Breakout", "Pong", "Boxing", "Freeway"]
 BAND_NAMES = ["low", "mid", "high"]
 RQ2_METRICS = ["mse", "ssim", "drift", "corr_low", "corr_mid", "corr_high", "share_high", "flicker"]
 METRIC_LABELS = {
@@ -60,8 +60,9 @@ KS = (2.0, 3.0, 4.0)
 LABEL_SOURCES = {"ctrl": "ctrl_break", "ctrl_d3": "ctrl_break_d3", "ctrl_d6": "ctrl_break_d6",
                  "ctrl_d8": "ctrl_break_d8",
                  "object": "object_break", "chance_ssim": "auto_break_chance", "ssim05": "auto_break",
-                 "object_d3": "object_break_d3", "object_d6": "object_break_d6", "object_d8": "object_break_d8"}
-CONTROLLED = {"Breakout": ["paddle"], "Pong": ["agent_paddle"], "Boxing": ["white_boxer"]}
+                 "object_d3": "object_break_d3", "object_d6": "object_break_d6", "object_d8": "object_break_d8",
+                 "manual": "manual_break"}
+CONTROLLED = {"Breakout": ["paddle"], "Pong": ["agent_paddle"], "Boxing": ["white_boxer"], "Freeway": ["chicken"]}
 ROLL = 21
 
 
@@ -131,14 +132,53 @@ def normalised(err: pd.DataFrame, curves: pd.DataFrame) -> pd.DataFrame:
 
 
 def effective_break(labels: pd.DataFrame, source: str) -> pd.DataFrame:
-    """Effective break = manual_break if present, else the column named by LABEL_SOURCES[source]."""
+    """Break step per rollout under one label source (the column LABEL_SOURCES[source]); NaN = never broke.
+
+    Hand labels are their own source ("manual", from labeling/index.html via 07b) and do not override the automatic
+    sources. For "manual", only reviewed rollouts are returned (manual_status 'break' or 'no_break'); 'unsure' and
+    unlabelled rollouts are left out, so they count neither as broken nor as never broken."""
     col = LABEL_SOURCES[source]
     lab = labels[["game", "seq"]].copy()
+    if source == "manual":
+        st = labels["manual_status"] if "manual_status" in labels.columns else pd.Series(np.nan, index=labels.index)
+        keep = st.isin(["break", "no_break"])
+        lab["break"] = pd.to_numeric(labels[col].where(st.eq("break")), errors="coerce")
+        lab["label_source"] = source
+        return lab[keep.values].reset_index(drop=True)
     auto = labels[col] if col in labels.columns else pd.Series(np.nan, index=labels.index)
-    man = labels["manual_break"] if "manual_break" in labels.columns else pd.Series(np.nan, index=labels.index)
-    lab["break"] = pd.to_numeric(man.where(man.notna(), auto), errors="coerce")
-    lab["label_source"] = np.where(man.notna(), "manual", np.where(auto.notna(), source, "none"))
+    lab["break"] = pd.to_numeric(auto, errors="coerce")
+    lab["label_source"] = np.where(auto.notna(), source, "none")
     return lab
+
+
+def manual_agreement(labels: pd.DataFrame, games) -> dict:
+    """Agreement of the hand labels with the automatic ones, per game and pooled (reviewed rollouts only)."""
+    if "manual_status" not in labels.columns or not labels["manual_status"].isin(["break", "no_break"]).any():
+        return {}
+    out = {}
+    for g in list(games) + ["all"]:
+        d = labels if g == "all" else labels[labels.game == g]
+        d = d[d["manual_status"].isin(["break", "no_break"])]
+        n_unsure = int((labels if g == "all" else labels[labels.game == g])["manual_status"].eq("unsure").sum())
+        hb = pd.to_numeric(d["manual_break"], errors="coerce").where(d["manual_status"].eq("break"))
+        row = {"n_reviewed": int(len(d)), "n_unsure": n_unsure, "n_hand_broken": int(hb.notna().sum())}
+        for src in ("ctrl", "object"):
+            col = LABEL_SOURCES[src]
+            if col not in d.columns:
+                continue
+            ab = pd.to_numeric(d[col], errors="coerce")
+            both = hb.notna() & ab.notna()
+            diff = (hb - ab)[both]
+            r = {"n_auto_broken": int(ab.notna().sum()), "n_both_broken": int(both.sum()),
+                 "frac_agree_broken_or_not": float((hb.notna() == ab.notna()).mean()) if len(d) else float("nan"),
+                 "median_hand_minus_auto": q(diff, 50), "median_abs_diff": q(diff.abs(), 50),
+                 "frac_within_10_steps": float((diff.abs() <= 10).mean()) if both.any() else float("nan")}
+            if both.sum() >= 4:
+                rho, p = stats.spearmanr(hb[both], ab[both])
+                r.update({"spearman_rho": float(rho), "spearman_p": float(p)})
+            row[src] = r
+        out[g] = row
+    return out
 
 
 # ============================================================================================ RQ2 machinery
@@ -571,6 +611,8 @@ def main():
     for src in LABEL_SOURCES:
         if LABEL_SOURCES[src] not in labels.columns:
             continue
+        if src == "manual" and not labels.get("manual_status", pd.Series(dtype=object)).isin(["break", "no_break"]).any():
+            continue
         lab_s = effective_break(labels, src)
         for (cal, thr), C in crosses.items():
             Ls = attach_breaks(C, lab_s).assign(label=src, calibration=cal, threshold=thr)
@@ -586,6 +628,13 @@ def main():
     auc = auroc_table(err, lab, RQ2_METRICS)
     auc.to_csv(RES / "auroc.csv", index=False)
     summary["rq2"]["auroc"] = {g: auc[auc.game == g].set_index("metric")["auroc"].round(4).to_dict() for g in games}
+    if "manual" in summary["rq2"]:
+        lab_m = effective_break(labels, "manual")
+        auc_m = auroc_table(err.merge(lab_m[["game", "seq"]], on=["game", "seq"]), lab_m, RQ2_METRICS)
+        auc_m.to_csv(RES / "auroc_manual.csv", index=False)
+        summary["rq2"]["auroc_manual"] = {g: auc_m[auc_m.game == g].set_index("metric")["auroc"].round(4).to_dict()
+                                          for g in games if (auc_m.game == g).any()}
+        summary["rq2"]["manual_agreement"] = manual_agreement(labels, games)
     summary["rq2"]["primary_by_game"] = {
         g: {m: q(L_primary[(L_primary.game == g) & (L_primary.metric == m)]["lead"], 50) for m in RQ2_METRICS}
         for g in games}
