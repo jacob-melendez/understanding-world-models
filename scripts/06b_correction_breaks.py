@@ -187,7 +187,7 @@ def plot(summary: dict, label: str = "ctrl_break", out_name: str = "fig5_correct
 
     setup_style()
     games = [g for g in GAMES if g in summary["games"]]
-    fig, axes = plt.subplots(1, len(games), figsize=(FULL_W, 2.3), sharey=True, squeeze=False)
+    fig, axes = plt.subplots(1, len(games), figsize=(FULL_W, 2.3), squeeze=False)
     T = summary["T"]
     for ax, g in zip(axes[0], games):
         s = summary["games"][g]["labels"][label]
@@ -195,7 +195,7 @@ def plot(summary: dict, label: str = "ctrl_break", out_name: str = "fig5_correct
         rng = np.random.default_rng(0)
         for i in range(s["n_seq"]):
             y0, y1 = ps["none"][i], ps["spectral"][i]
-            jit = rng.uniform(-4, 4) if (y0 == y1) else 0.0
+            jit = rng.uniform(-0.008, 0.008) * max(ps["none"] + ps["spectral"]) if (y0 == y1) else 0.0
             c = "#2a9d47" if y1 > y0 else ("#c03030" if y1 < y0 else "0.6")
             ax.plot([0, 1], [y0 + jit, y1 + jit], color=c, lw=0.9, alpha=0.85)
             for x, cond, y in ((0, "none", y0), (1, "spectral", y1)):
@@ -210,10 +210,12 @@ def plot(summary: dict, label: str = "ctrl_break", out_name: str = "fig5_correct
                      f"↑{s['n_improved']} ={s['n_unchanged']} ↓{s['n_worse']}, {ptxt}", fontsize=7.5)
         ax.set_xticks([0, 1], CONDITIONS)
         ax.set_xlim(-0.35, 1.35)
-        ax.axhline(T, color="0.5", lw=0.6, ls=":")
+        ymax = max(ps["none"] + ps["spectral"])
+        if ymax >= T:
+            ax.axhline(T, color="0.5", lw=0.6, ls=":")
+        ax.set_ylim(0, ymax * 1.08)
         ax.grid(axis="x", visible=False)
     axes[0][0].set_ylabel("controlled-object break step" if label == "ctrl_break" else f"{label} step")
-    axes[0][0].set_ylim(0, T * 1.06)
     fig.tight_layout()
     savefig(fig, out_name)
     plt.close(fig)
