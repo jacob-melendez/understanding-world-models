@@ -3,7 +3,7 @@
 Everything else in the project is automated and done, or being done in the cloud sessions. These steps need you.
 They are in priority order for the Dec 7 deadline. **Only the report is submitted**, so steps 1 and 4 matter most.
 
-## 1. Hand-label the rollout breaks (about 1–2 h)
+## 1. Hand-label the rollout breaks — DONE (all 80 rollouts, Dec 7)
 The proposal says: *"For RQ2, I will hand-label the step where each rollout visibly breaks."* The report currently uses
 automatic object-tracking labels. Your hand labels become a separate analysis in RQ2, with agreement statistics against
 the automatic labels and the early-warning results under your labels.

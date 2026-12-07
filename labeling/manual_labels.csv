@@ -39,6 +39,26 @@ Pong,16,8,break,"Everything spawned in late and it never came back together",202
 Pong,17,9,break,"Everything spawned in early and it never came back together",2026-12-07T10:18:41.479Z
 Pong,18,134,break,"Emulator's ball bounced, DIAMOND's didn't",2026-12-07T10:19:16.604Z
 Pong,19,22,break,"Everything spawned late and never fully caught up.",2026-12-07T10:19:59.308Z
+Boxing,0,23,break,"DIAMOND moved in a different direction",2026-12-07T11:41:00.966Z
+Boxing,1,15,break,"DIAMOND moved in a different direction",2026-12-07T11:42:19.713Z
+Boxing,2,12,break,"Emulator threw an extra punch",2026-12-07T11:43:25.911Z
+Boxing,3,23,break,"Emulator threw an extra punch",2026-12-07T11:44:37.576Z
+Boxing,4,11,break,"Emulator threw an extra punch",2026-12-07T11:45:24.158Z
+Boxing,5,11,break,"DIAMOND moved in a different direction",2026-12-07T11:45:37.319Z
+Boxing,6,39,break,"DIAMOND moved in a different direction",2026-12-07T11:46:10.531Z
+Boxing,7,10,break,"DIAMOND moved in a different direction.",2026-12-07T11:50:49.849Z
+Boxing,8,23,break,"DIAMOND moved in a different direction",2026-12-07T11:51:36.290Z
+Boxing,9,10,break,"DIAMOND threw an extra punch",2026-12-07T11:51:51.502Z
+Boxing,10,12,break,"Emulator threw an extra punch",2026-12-07T11:53:34.994Z
+Boxing,11,26,break,"DIAMOND's player was defeated",2026-12-07T11:54:18.515Z
+Boxing,12,18,break,"DIAMOND moved in a different direction",2026-12-07T11:55:51.873Z
+Boxing,13,22,break,"DIAMOND moved in a different direction",2026-12-07T11:56:23.014Z
+Boxing,14,31,break,"Emulator threw an extra punch",2026-12-07T11:56:54.641Z
+Boxing,15,8,break,"DIAMOND moved in a different direction",2026-12-07T11:57:43.453Z
+Boxing,16,20,break,"DIAMOND moved in a different direction",2026-12-07T11:59:54.260Z
+Boxing,17,22,break,"DIAMOND threw an extra punch",2026-12-07T12:00:18.842Z
+Boxing,18,19,break,"DIAMOND moved in a different direction",2026-12-07T12:00:44.421Z
+Boxing,19,12,break,"DIAMOND's player was defeated",2026-12-07T12:01:08.241Z
 Freeway,0,245,break,"Emulator moved, DIAMOND didn't",2026-12-07T10:21:02.946Z
 Freeway,1,225,break,"DIAMOND moved first, and it never came back together",2026-12-07T10:22:58.868Z
 Freeway,2,62,break,"DIAMOND moved first, and it never came back together",2026-12-07T10:24:00.737Z

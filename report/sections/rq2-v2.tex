@@ -103,16 +103,40 @@ Freeway (19)  & 19 & 100\% / 0\%, $+430$, $p=7{\times}10^{-5}$   & 16\% / 0\%, $
 \paragraph{Hand labels.}
 \label{par:handresults}
 %HANDLABELS-START
-The hand labels (Section~\ref{sec:handlabels}) give an independent check on the automatic ones. For Breakout, Pong and Freeway
-(60 rollouts, none marked unsure) the labeller found a visible break in 56. They agree closely with the automatic labels that
-look at \emph{every} object. In Breakout the same 17 rollouts break under both, at a median difference of 0 steps (all within
-10 steps): the labeller, like the tracker, saw the generated ball served to a different place within the first few steps. In
-Pong all 20 rollouts break under both (median difference 2.5 steps, 95\% within 10 steps, Spearman $\rho=0.85$). In Freeway, where
-the chicken is the only tracked object, both labels find a break in 18 rollouts and disagree on only 2 (median difference 5.5
-steps, $\rho=0.92$). The tracker therefore measures what a human sees. Under the hand labels, drift again warns before MSE in 80\% of
-the 56 broken rollouts ($p=4\times10^{-9}$; 100\% in Breakout and Freeway, 45\% in Pong), whereas the high-band correlation is
-earlier in only 23\% ($p=0.42$): most hand-labelled breaks are the early serve divergences of Breakout and Pong, which a
-phase-sensitive metric registers at the same time as MSE.
+The hand labels (Section~\ref{sec:handlabels}) give an independent check on the automatic ones. The labeller reviewed all 80
+rollouts, marked none as unsure, and found a visible break in 76 (all 20 in Pong and Boxing, 17 in Breakout, 19 in Freeway;
+median steps 9, 18.5, 4 and 225). Table~\ref{tab:hand} compares them with the automatic labels. They agree closely with the
+all-object break: in 78 of the 80 rollouts both labels agree on whether the rollout breaks, the median difference is 2 steps,
+87\% of the 75 jointly broken rollouts are within 10 steps, and Spearman $\rho=0.92$. In Breakout and Pong the labeller, like the
+tracker, saw the generated ball served to a different place or at a different time within the first few steps; in Boxing, a boxer
+moving or punching differently. The tracker therefore measures what a person sees. The hand labels agree much less with the
+controlled-object break (median difference 23 steps), as expected: a person marks the \emph{first} visible divergence of any
+object, which is usually the unpredictable serve, while the primary label waits until the object the actions drive is lost.
+Under the hand labels, drift again warns before MSE in 82\% of the 76 broken rollouts ($p=2\times10^{-11}$; 85\% in Boxing and
+100\% in Breakout and Freeway, but only 45\% in Pong), whereas the high-band correlation is earlier in only 41\% ($p=0.02$).
+Most hand-labelled breaks are early divergences that a phase-sensitive metric registers at the same time as MSE.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Hand labels against the automatic labels} (all 80 rollouts reviewed). ``Agree'': both labels agree on whether
+the rollout breaks. Differences are hand $-$ automatic, over rollouts that both labels call broken.}
+\label{tab:hand}
+\small
+\begin{tabular}{lccccc}
+\toprule
+ & hand & \multicolumn{2}{c}{vs.\ all-object break} & \multicolumn{2}{c}{vs.\ controlled-object break} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+game & broken & agree & median $|$diff$|$ (steps) & agree & median $|$diff$|$ (steps) \\
+\midrule
+Breakout & 17/20 & 20/20 & 0   & 7/20  & 259 \\
+Pong     & 20/20 & 20/20 & 2.5 & 7/20  & 267 \\
+Boxing   & 20/20 & 20/20 & 1   & 20/20 & 22 \\
+Freeway  & 19/20 & 18/20 & 5.5 & 18/20 & 5.5 \\
+\midrule
+all      & 76/80 & 78/80 & 2   & 52/80 & 23 \\
+\bottomrule
+\end{tabular}
+\end{table}
 %HANDLABELS-END
 
 \paragraph{Robustness.}
