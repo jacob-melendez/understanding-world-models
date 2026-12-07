@@ -3,8 +3,14 @@
 A \emph{world model} learns to predict the next observation of an environment from past observations and an action,
 so that an agent can plan or even train entirely inside it~\citep{ha2018world}. Modern world models such as
 DIAMOND~\citep{alonso2024diamond} generate Atari frames with a diffusion model and are good enough for an agent to learn
-the game ``in imagination''. Their weak point is the long open-loop rollout. Each predicted frame is fed back as input to
-the next prediction, so small errors compound: objects blur, flicker or disappear, and the rollout eventually stops
+the game ``in imagination''. Their weak point is the long open-loop rollout. A \emph{rollout} is a video that the model generates step by step, starting
+from four real frames and following a given sequence of actions. It is \emph{open-loop} because the model never sees a real frame
+again: each predicted frame is fed back as the input for the next prediction, like a recursive system with no measurement
+correction. A \emph{diffusion model} makes each frame by starting from random noise and removing it in a few learned denoising
+passes, so here it can be treated as a nonlinear map from the last four frames and actions to the next frame, made random only by
+its initial noise. One model \emph{step} covers four frames of the Atari emulator, i.e.\ 15 steps per second of game time.
+Learning ``in imagination'' means training the agent on these generated frames instead of real ones. Because the loop has no
+correction, small errors compound: objects blur, flicker or disappear, and the rollout eventually stops
 resembling the game.
 
 Rollout quality is usually scored with pixel metrics such as mean-squared error (MSE). MSE averages over every spatial scale at

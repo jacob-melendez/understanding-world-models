@@ -8,58 +8,76 @@ than half their frame rate aliases. We ask whether a learned next-frame predicto
 motion as if it were real, using a wagon wheel, where the answer can be computed in closed form.
 
 \paragraph{Sampling theory.}
-A wheel with $N$ identical spokes turning at $f_r$ rev/s looks the same after $1/N$ of a turn. Its
-image is therefore periodic in time with fundamental $N f_r$, and every pixel's intensity contains
-only the harmonics $kNf_r$. Sampling at $f_s$ frames/s replicates that spectrum at multiples of
-$f_s$~\cite{oppenheim1997signals}. We define the normalised rate $\nu = N f_r/f_s$, in spoke periods
-per frame, so the Nyquist limit is $\nu=\tfrac12$. The spoke pattern advances by $\nu$ spoke periods
-per frame, but only the advance modulo one spoke period can be observed. The apparent rate is the
-folded rate
+A wheel with $L$ identical spokes turning at $f_r$ revolutions per second looks the same after $1/L$ of a turn. Its image is
+therefore periodic in time with fundamental $Lf_r$, and every pixel's intensity contains only the harmonics $kLf_r$,
+$k\in\mathbb Z$. Ideal sampling $x[m]=x_c(m/f_s)$ gives the DTFT
+\begin{equation}
+  X\bigl(e^{j2\pi f/f_s}\bigr)=f_s\sum_{q=-\infty}^{\infty}X_c(f-qf_s),
+\end{equation}
+so the spectrum is replicated every $f_s$, and ideal low-pass interpolation recovers $x_c$ only if it is band-limited below
+$f_s/2$ (the sampling theorem)~\cite{oppenheim1997signals}. We define the normalised rate $\nu = Lf_r/f_s$, in spoke periods per
+frame, so the Nyquist limit is $\nu=\tfrac12$. After sampling, the spoke harmonic $e^{j2\pi kLf_r t}$ becomes $e^{j2\pi k\nu m}$.
+Because $e^{j2\pi qm}=1$ for integers $q,m$, we have $e^{j2\pi k\nu m}=e^{j2\pi(k\nu-q)m}$ for every integer $q$, so the
+fundamental ($k=1$) cannot be told apart from the frequency left in $[-\tfrac12,\tfrac12)$ after subtracting the nearest integer.
+The apparent rate is the folded rate
 \[
 \nu_{\text{alias}}(\nu) = \nu - \lfloor \nu + \tfrac12 \rfloor \in [-\tfrac12, \tfrac12),
 \]
-a sawtooth: the wheel seems to slow down, stop at $\nu=1$ and turn backwards for
-$\tfrac12<\nu<1$. This is the wagon-wheel effect. For an exactly $N$-fold symmetric wheel, the
-impulse-sampled videos at $\nu$ and at $\nu_{\text{alias}}$ are pixel-for-pixel identical. That is
-verified in the unit tests.
+a sawtooth: the wheel seems to slow down, stop at $\nu=1$ and turn backwards for $\tfrac12<\nu<1$. This is the wagon-wheel effect.
+Sharp spokes contain every harmonic $k$, so the video is never band-limited, and harmonic $k$ aliases as soon as $k\nu>\tfrac12$.
+The folding is nevertheless consistent: $k\nu$ and $k\nu_{\text{alias}}$ differ by the integer $k\lfloor\nu+\tfrac12\rfloor$, so
+every harmonic of the video at $\nu$ coincides with the corresponding harmonic at $\nu_{\text{alias}}$. For an exactly $L$-fold
+symmetric wheel, the impulse-sampled videos at $\nu$ and at $\nu_{\text{alias}}$ are therefore pixel-for-pixel identical, which the
+unit tests verify.
 
 \paragraph{Motion blur as a box filter.}
-A camera with a 100\% shutter integrates over the whole frame interval $\tau = 1/f_s$, which
-convolves the continuous-time video with a box of width $\tau$ before sampling. By the convolution
-theorem, the spoke harmonic at $f = kNf_r$ is multiplied by
-$\mathrm{sinc}(f\tau) = \sin(\pi k\nu)/(\pi k\nu)$. This is an imperfect anti-alias filter for three
+A camera with a 100\% shutter averages the scene over each frame interval $[t_m,t_m+\tau]$, $\tau=1/f_s$, i.e.\ it convolves the
+continuous-time video with $h(t)=\tfrac1\tau\mathbf 1[-\tau<t\le0]$ before sampling. Its frequency response is
+$H(f)=\mathrm{sinc}(f\tau)\,e^{+j\pi f\tau}$, with $\mathrm{sinc}(u)=\sin(\pi u)/(\pi u)$: a real gain times the linear phase of a
+fixed time offset of $\tau/2$ (the frame shows the wheel at mid-exposure). By the convolution theorem, the spoke harmonic at
+$f = kLf_r$ is multiplied by $\mathrm{sinc}(f\tau) = \sin(\pi k\nu)/(\pi k\nu)$. This is an imperfect anti-alias filter for three
 reasons:
 (i) at Nyquist it still passes $|\mathrm{sinc}(\tfrac12)| = 2/\pi = 0.64$ of the amplitude;
 (ii) its first zero is at $f_s$ ($\nu=1$), not at $f_s/2$;
 (iii) its sidelobes return, peaking at $0.22$ near $\nu = 1.43$.
-Blur also leaves the folded \emph{phase} advance unchanged. Every frame passes through the same
-LTI filter, so the frame-to-frame shift of whatever spoke energy survives is still
-$\nu_{\text{alias}}$. Blur can only attenuate the aliased component; it cannot unfold it.
+Blur also leaves the folded \emph{phase} advance unchanged. A harmonic $a\,e^{j2\pi ft}$ becomes
+$a\,\mathrm{sinc}(f\tau)\,e^{j2\pi f(t+\tau/2)}$, so after sampling its frame-to-frame phase advance is still $2\pi k\nu$, observed
+modulo $2\pi$, i.e.\ folded exactly as in the impulse case. The offset $\tau/2$ and the sign of the sinc (negative for $1<k\nu<2$, a
+constant phase of $\pi$) are the same in every frame, so they change the wheel's appearance (a fixed angle offset and, in the
+sidelobe, inverted spoke contrast) but not its apparent rate. Blur can only attenuate the aliased component; it cannot unfold it.
 
 \paragraph{Setup.}
-\emph{Renderer:} a $32\times32$ grayscale wheel with $N\in\{3,4,5,6,8\}$ spokes (30\% duty), a hub
-and a rim, anti-aliased by $4\times4$ spatial supersampling. It is exactly $N$-fold symmetric, with
-no marker. Frame $k$ is drawn at angle $\theta_0 + 2\pi\nu k/N$.
+\emph{Renderer:} a $32\times32$ grayscale wheel with $L\in\{3,4,5,6,8\}$ spokes (30\% duty), a hub
+and a rim, anti-aliased by $4\times4$ spatial supersampling. It is exactly $L$-fold symmetric, with
+no marker. Frame $m$ is drawn at angle $\psi_0 + 2\pi\nu m/L$.
 \emph{Blur:} each frame is the mean of $M=16$ sub-renders at the midpoints of
-$[t_k, t_k+1/f_s]$. That gives a Dirichlet kernel $\sin(\pi\nu)/(M\sin(\pi\nu/M))$, within $0.005$ of
+$[t_m, t_m+1/f_s]$. That gives a Dirichlet kernel $\sin(\pi\nu)/(M\sin(\pi\nu/M))$, within $0.005$ of
 the sinc.
 \emph{Predictor:} a small U-Net (297k parameters). Its input is four frames, matching DIAMOND's
 context, plus two CoordConv channels~\cite{liu2018coordconv}, because rotation is a
 position-dependent flow. The encoder has 32/64/64 channels and goes down to $8\times8$, with skips;
 the output is a sigmoid. It is trained with MSE and Adam (one-cycle LR, peak $2\times10^{-3}$) for 8
-epochs on 24\,000 random clips with $\nu\sim\mathcal U[0,1.5]$, random $N$ and random $\theta_0$.
+epochs on 24\,000 random clips with $\nu\sim\mathcal U[0,1.5]$, random $L$ and random $\psi_0$.
 One model is trained per condition (impulse, blur), each with the same architecture, seed and clip
 parameters. Training takes 5.5--6.3 minutes per model on 4 CPUs.
 \emph{Rate estimator:} each frame is resampled onto a polar grid over an annulus that excludes hub
 and rim, then averaged over radius to give an angular profile $p(\phi)$. Only the angular harmonics
-that are multiples of $N$ are kept. The two profiles are cross-correlated circularly with an FFT
-zero-padded $32\times$ for sub-bin lag, and the lag is wrapped to $[-\tfrac12,\tfrac12)$ spoke
-periods. On rendered pairs its error is below $0.0035$ spoke periods for $|\nu_{\text{alias}}|<0.45$.
-It returns NaN when the $N$-th harmonic falls below 2\% of a static wheel's. Without that guard, a
+that are multiples of $L$ are kept. The two profiles $p_1,p_2$ (length $K$) are cross-correlated circularly using the correlation
+theorem,
+\begin{equation}
+  c[\ell]=\sum_{n=0}^{K-1}p_1[n]\,p_2[(n+\ell)\bmod K]=\mathrm{IDFT}\bigl\{P_1^*[q]\,P_2[q]\bigr\}[\ell] .
+\end{equation}
+If $p_2$ is $p_1$ rotated by $\ell_0$ samples, $p_2[n]=p_1[(n-\ell_0)\bmod K]$, the shift theorem gives
+$P_2[q]=P_1[q]e^{-j2\pi q\ell_0/K}$, so $c[\ell]$ is the
+autocorrelation of $p_1$ shifted by $\ell_0$ and peaks at $\ell=\ell_0$. Keeping only harmonics that are multiples of $L$ makes $c$
+periodic with one spoke period, which is why the lag is defined only modulo a spoke period. Zero-padding $P_1^*P_2$ by $32\times$
+before the inverse DFT adds no resolution: it evaluates the band-limited interpolation of $c$ on a finer grid, which locates the peak
+to a fraction of a sample. The lag is then wrapped to $[-\tfrac12,\tfrac12)$ spoke periods. On rendered pairs its error is below $0.0035$ spoke periods for $|\nu_{\text{alias}}|<0.45$.
+It returns NaN when the $L$-th harmonic falls below 2\% of a static wheel's. Without that guard, a
 spoke-less frame locks onto the 4-fold structure of the pixel grid.
 \emph{Evaluation:} 61 values of $\nu$ in $[0,1.5]$, each with 5 spoke counts and 4 values of
-$\theta_0$, for 20 clips per $\nu$. The predicted rate is the circular mean over clips of
-estimate(last input frame, CNN prediction). Spoke contrast is the $N$-th harmonic amplitude of the
+$\psi_0$, for 20 clips per $\nu$. The predicted rate is the circular mean over clips of
+estimate(last input frame, CNN prediction). Spoke contrast is the $L$-th harmonic amplitude of the
 prediction relative to that of a static impulse frame.
 
 \begin{figure}[t]
@@ -67,7 +85,7 @@ prediction relative to that of a static impulse frame.
   \includegraphics[width=\linewidth]{../figures/fig4_aliasing_fold.pdf}
   \caption{Temporal aliasing in a learned next-frame predictor.
   (a)~Rotation rate implied by the CNN's prediction (circular mean $\pm$ s.d.\ over 20 clips) against
-  the true rate $\nu=Nf_r/f_s$. Both models trace the fold $\nu_{\text{alias}}$ (dashed), not the
+  the true rate $\nu=Lf_r/f_s$. Both models trace the fold $\nu_{\text{alias}}$ (dashed), not the
   true rate (dotted); impulse points at $\nu=0.5$ and $1.5$ sit at $+0.5\equiv-0.5$.
   (b)~Spoke contrast of the prediction. The impulse model keeps full contrast at every $\nu$. The
   blur model reproduces the box filter's $|\mathrm{sinc}(\nu)|$ and the true blurred frames.
@@ -84,7 +102,7 @@ with $|\nu_{\text{alias}}|<0.45$, the correlation of its predicted rate with $\n
 $1.000$ and the mean absolute error is $4\times10^{-4}$ spoke periods. Its correlation with the true
 rate is $0.15$. Every clip is within $0.05$ of the fold at every $\nu$, and above Nyquist the
 predicted wheel turns backwards: at $\nu=0.8$ it predicts $-0.200$. Its spokes stay sharp (mean
-relative contrast $0.995$ above Nyquist). The model has no way to do otherwise: under $N$-fold
+relative contrast $0.995$ above Nyquist). The model has no way to do otherwise: under $L$-fold
 symmetry the true continuation of a clip at $\nu$ is identical to that at $\nu_{\text{alias}}$, so
 the MSE-optimal predictor \emph{must} alias.
 

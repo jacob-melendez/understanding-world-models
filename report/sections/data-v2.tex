@@ -73,7 +73,16 @@ at $t=4$ to $3.9\cdot10^{-3}$, $6.0\cdot10^{-4}$ and $4.4\cdot10^{-3}$ at $t=499
 first 50 steps. Pong stays visually on track, while the Breakout ball and the Boxing poses diverge within
 5--30 steps. Later, the Boxing boxers fade out of the generated frames entirely, leaving an empty ring
 (\texttt{figures/contact\_sheets/}). Because these failures remove small, high-contrast sprites, they are
-exactly the kind of loss of high-spatial-frequency content our spectral metrics are designed to see.
+exactly the kind of loss of high-spatial-frequency content our spectral metrics are designed to see. To see why, model a
+sprite as a box $w$ pixels wide (1D for clarity). Its DFT magnitude is the Dirichlet kernel
+\begin{equation}
+  |S[k]|=\left|\frac{\sin(\pi kw/N)}{\sin(\pi k/N)}\right| ,
+\end{equation}
+whose first null is at $k=N/w$. A ball one pixel or less across has no null below Nyquist: its spectrum stays broad, rolled off
+only gently by its own sub-pixel width and by the resize's box filter. A boxer about 10 pixels across has its main lobe below
+$k\approx6$, the low band, with side lobes decaying as $1/k$ above. Losing or blurring small sprites and sharp edges therefore
+shows up first in the high band, whereas a fading large sprite also removes low-band power, as seen in Boxing
+(Section~\ref{sec:rq1}). The band edges $r=6$ and $r=16$ correspond to spatial periods of about 11 and 4 pixels.
 
 \begin{figure}[t]
 \centering
@@ -84,6 +93,19 @@ every 5 steps (last column $t=49$). Green frames are the shared context $t<4$.}
 \end{figure}
 
 \paragraph{Break labels.}
+A \emph{break} is the step at which a rollout has unambiguously failed; RQ2 asks whether a metric warns before it. The report uses
+these labels, defined below:
+\begin{itemize}
+\item \textbf{controlled-object break} (primary, RQ2): the object the actions drive (Breakout paddle, Pong agent paddle, Boxing
+player, Freeway chicken) is missing from the generated frame, or more than $d=4$\,px from its real position, for 10 consecutive steps;
+\item \textbf{hand label} (RQ2, as planned in the proposal): the first step at which a human judges that the generated game has
+visibly stopped being the real one (Section~\ref{sec:handlabels});
+\item \textbf{all-object break} (secondary): the controlled-object rule applied to every tracked object, including the ball and the
+opponent; it is dominated by unpredictable serves;
+\item \textbf{chance-level SSIM break} (secondary): SSIM stays below the real-vs-real median for 10 steps;
+\item \textbf{proposal SSIM break} (RQ3 horizon and a robustness check): SSIM stays below $0.5$ for 10 steps. It never fires on
+this data, and explaining why motivates the others.
+\end{itemize}
 The break detector of \S\ref{sec:toolkit} (SSIM below 0.5 for 10 consecutive steps) never fires on this data: the
 lowest per-step SSIM is 0.86 (Breakout), 0.89 (Pong) and 0.74 (Boxing). SSIM is averaged over the whole frame, and
 the static bricks, field and ring dominate it. We therefore also report a game-specific \emph{chance-level}
@@ -158,10 +180,7 @@ appears at the same spot ($x\approx7$, row 38) in 19 of 20 sequences, while the 
 invisible in the 4 context frames. 9 of the 17 Breakout breaks fall at $t\le6$, and 6 more at $t=13$, at the first paddle
 return. In Pong the generated serve runs a few frames early or late, which at 2.9~px per step quickly exceeds $d$. Only 1 of
 the 17 Breakout breaks lies within $\pm10$ steps of a life loss, so the life-loss confound does not drive these labels. Two
-sequences break late, at $t=180$ and $232$, after tracking the real ball for well over 100 steps. We also provide an
-exploratory variant, \texttt{object\_break\_acq}, in which an object can only fail after it has been matched within $d$ for 3
-consecutive steps since entering play, which discounts unpredictable serves. It is fragile: two wrong trajectories that cross
-slowly also satisfy it, and its medians jump with $d$ (Breakout: 144, 19, 107 and 112 steps for $d=3,4,6,8$).
+sequences break late, at $t=180$ and $232$, after tracking the real ball for well over 100 steps.
 
 \paragraph{Controlled-object breaks (primary label for RQ2).}
 Because the all-object label is dominated by serves the model cannot know about, it measures irreducible stochasticity
@@ -184,3 +203,14 @@ steps, so the 10-step persistence rule absorbs it.
 \texttt{object\_break} ($d=4$).}
 \label{fig:tracking}
 \end{figure}
+
+\subsection{Hand labels}
+\label{sec:handlabels}
+The proposal planned to hand-label the step at which each rollout visibly breaks. The automatic labels above are reproducible,
+but they encode our own choices of objects, colours and thresholds, so we also collected hand labels as an independent check.
+A purpose-built, offline labelling page (\texttt{labeling/index.html}) shows the real and the generated video of each rollout side
+by side at $5\times$ magnification. The labeller steps through the rollout frame by frame or plays it, and marks the first step at
+which the generated game is \emph{clearly} no longer the real one (an object lost, clearly misplaced, frozen or duplicated, or the
+scene degraded), or marks the rollout as ``no visible break'' or ``unsure''. Small shifts that later recover do not count. The
+automatic labels are hidden until a rollout has been labelled, so the hand labels are blind to them. Rollouts marked ``unsure''
+are left out of the hand-label analysis, and ``no visible break'' counts as never broken.
