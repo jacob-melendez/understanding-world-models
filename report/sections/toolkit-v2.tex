@@ -8,6 +8,16 @@ known-answer unit tests. Frames are $64\times64$ RGB; we convert to luminance
 $Y=0.299R+0.587G+0.114B\in[0,1]$ and treat $Y[n_y,n_x]$, $n_y,n_x\in\{0,\dots,63\}$, as a 2D discrete-time signal
 sampled at one sample per pixel.
 
+\begin{figure}[!tbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig0_validation.pdf}
+  \caption{Toolkit validation. (a--c) Test images. (d) Measured $P(r)$ of power-law noise (dots, Hann window,
+  mean of 200 images) against $r^{-\alpha}$ (grey). (e) Measured blur power gain $P_\text{blur}/P_\text{white}$
+  against $|H(r)|^2=e^{-(2\pi\sigma r/N)^2}$. (f) Leakage of an off-bin tone ($k=8.5$, dashed) without a window and with
+  the Hann window. Shading marks the low/mid/high bands; $r=32$ is Nyquist.}
+  \label{fig:validation}
+\end{figure}
+
 \paragraph{Windowed DFT and PSD estimate.}
 For each frame we subtract its mean $\bar Y$, multiply by a separable periodic Hann window
 $w[n_y,n_x]=h[n_y]h[n_x]$, $h[n]=\tfrac12\bigl(1-\cos\tfrac{2\pi n}{N}\bigr)$, $N=64$, and take the 2D DFT
@@ -152,12 +162,3 @@ our ring-normalised peak detector exactly at $(-32,-32)$, $(0,-32)$, $(0,\pm16)$
 ranked above all other local maxima; on clean noise it reports nothing in the test seed (about $0.5$ spurious
 weak pairs per map on average at $z=4$).
 
-\begin{figure}[!tbp]
-  \centering
-  \includegraphics[width=\linewidth]{../figures/fig0_validation.pdf}
-  \caption{Toolkit validation. (a--c) Test images. (d) Measured $P(r)$ of power-law noise (dots, Hann window,
-  mean of 200 images) against $r^{-\alpha}$ (grey). (e) Measured blur power gain $P_\text{blur}/P_\text{white}$
-  against $|H(r)|^2=e^{-(2\pi\sigma r/N)^2}$. (f) Leakage of an off-bin tone ($k=8.5$, dashed) without a window and with
-  the Hann window. Shading marks the low/mid/high bands; $r=32$ is Nyquist.}
-  \label{fig:validation}
-\end{figure}

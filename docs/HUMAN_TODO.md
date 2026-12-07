@@ -41,8 +41,8 @@ git tag -a v1.0-dec6 da900b5 -F docs/tags/v1.0-dec6.txt
 ```bash
 git push origin v1.0-dec6
 ```
-The final version's tag message will be at `docs/tags/v2.0-dec7.txt` once it is ready; tag it the same way, on the
-final commit. Or create the tags as GitHub Releases in the web UI (Releases → Draft a new release) and paste in the
+The final version's tag message is `docs/tags/v2.0-dec7.txt`; tag the final commit of the branch the same way
+(`git tag -a v2.0-dec7 origin/claude/festive-sagan-dzeb04 -F docs/tags/v2.0-dec7.txt`, then `git push origin v2.0-dec7`). Or create the tags as GitHub Releases in the web UI (Releases → Draft a new release) and paste in the
 message text.
 
 ## 3. Review and merge the pull request
@@ -50,8 +50,8 @@ message text.
 updates automatically as Claude pushes. Merge it once the final report is in.
 
 ## 4. Proofread and submit the report
-- The submission is **`report/report-v2.pdf`** once it exists. Until then, `report/report.pdf` is complete, reviewed
-  and ready as a fallback.
+- The submission is **`report/report-v2.pdf`** (36 pages; final and reviewed). `report/report.pdf` is the earlier
+  three-game version, kept only as a fallback.
 - Check:
   - the title, your name, the course and the date;
   - any page limit or format rules from the course;

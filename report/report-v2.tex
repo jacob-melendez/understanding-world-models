@@ -33,10 +33,11 @@ fails from the top of the spectrum down: Breakout blurs, Boxing fades, and in Po
 decorrelates before the low band (median step 9 vs.\ 26 and 10.5 vs.\ 19.5). The generated video is also temporally smoother
 than real play. Once trajectories diverge, MSE and SSIM settle at or below the error between two unrelated real episodes,
 whereas spectral drift rises above it when the failure is blur or fading. \textbf{RQ2:} against an object-tracking label for
-losing the controlled object (from a tracker that blind hand labels confirm), drift warns before MSE when the failure is degradation (Boxing: 85\%
+losing the controlled object (the same tracker's all-object breaks match blind hand labels to a median of 2 steps), drift warns before MSE when the failure is degradation (Boxing: 85\%
 of rollouts, $p<10^{-3}$; Breakout: all four) but not when it is misplacement (Pong), exactly as the shift theorem predicts: a
 moved sprite leaves its own power unchanged. \textbf{RQ3:} a zero-phase filter that pushes each generated frame's spectrum back
-toward real statistics never delayed the loss of the controlled object and made every pixel-level measure worse, because
+toward real statistics did not significantly change when the controlled object was lost (paired Wilcoxon $p\ge0.63$ in all
+three games tested) and made every pixel-level measure worse, because
 magnitude cannot correct position. \textbf{Extension:} a CNN trained on an undersampled rotating wheel learns the folded
 (wagon-wheel) motion exactly; motion blur, a temporal box filter, attenuates the aliased motion by $|\mathrm{sinc}|$ but cannot
 remove it.
@@ -45,7 +46,7 @@ remove it.
 \input{sections/intro-v2}
 \input{sections/background-v2}
 \input{sections/concepts-v2}
-\input{sections/toolkit-v2}
+\begingroup\let\FloatBarrier\relax\input{sections/toolkit-v2}\endgroup
 \input{sections/data-v2}
 \input{sections/rq1-v2}
 \input{sections/rq2-v2}

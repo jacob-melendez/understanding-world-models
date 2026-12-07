@@ -192,7 +192,9 @@ Boxing   & 20/20, 18.5 & 20/20, 18.5 & 20/20, 22.5 & 20/20, 36 \\
 Freeway  & 20/20, 105.5 & 19/20, 249 & 18/20, 254.5 & 18/20, 255 \\
 \bottomrule
 \end{tabular}
-\caption{Object-tracking breaks: sequences that break, and the median break step. Source: \texttt{results/break\_labels.csv}.}
+\caption{\textbf{All-object breaks} (\texttt{object\_break}, secondary label): sequences that break, and the median break step,
+for four values of $d$. The primary controlled-object break is reported in the text below. Source:
+\texttt{results/break\_labels.csv}.}
 \label{tab:objbreaks}
 \end{table}
 
@@ -230,8 +232,9 @@ steps, so the 10-step persistence rule absorbs it.
 \begin{figure}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{../figures/figS3_tracking_examples.pdf}
-\caption{Tracked centroids (cyan: real, magenta: DIAMOND) for one sequence per game. A red frame marks steps at or after
-\texttt{object\_break} ($d=4$).}
+\caption{Tracked centroids (cyan: real, magenta: DIAMOND) for one sequence per game. Circle: ball (Breakout, Pong), white boxer
+(Boxing) or chicken (Freeway); square: controlled paddle (Breakout, Pong) or black boxer (Boxing); diamond: Pong CPU paddle. The row
+label names the object whose failure triggered the break. A red frame marks steps at or after \texttt{object\_break} ($d=4$).}
 \label{fig:tracking}
 \end{figure}
 

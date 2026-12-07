@@ -20,6 +20,18 @@ the same rule, the fair comparison is the paired one: for each broken rollout, d
 this with a one-sided Wilcoxon signed-rank test on the paired differences; a metric that never warns is censored at $T=500$,
 i.e.\ counted as warning last.
 
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig3_lead_times.pdf}
+\caption{\textbf{Early warning.} (a) Lead time (break step $-$ warning step) of each metric under the controlled-object label,
+$\theta=0.5$; boxes show the median and IQR over the broken rollouts in which the metric warns, dots individual rollouts coloured
+by game. (b) Median lead as a function of the threshold $\theta$; line colours are the metric (box) colours of (a), not game
+colours. (c) Per-game AUROC of each error for separating post-break from all other frames (dots coloured by game as in a; dotted
+line: chance). The bottom row is the tracker's maximum position error over all tracked objects, shown for reference (it is not the error
+the primary label is derived from).}
+\label{fig:leads}
+\end{figure}
+
 \paragraph{Pooled result.}
 Table~\ref{tab:leads} and Fig.~\ref{fig:leads}a summarise the 50 broken rollouts. Spectral drift warns in every one of them, and
 before the break in 90\%. In the paired comparison it warns earlier than MSE in 86\% of rollouts and later in 4\% (median 16.5
@@ -84,7 +96,8 @@ metrics see the same rollout.
 \caption{\textbf{Paired comparison with MSE, by game} (controlled-object label, chance calibration, $\theta=0.5$).
 Each cell gives the share of broken rollouts in which the metric warns earlier / later than MSE, the median number of steps
 earlier, and the one-sided Wilcoxon $p$. A metric that never warns counts as warning at $T=500$. $^{\dagger}$MSE never warns in Freeway, so this is a lower bound set by
-censoring at $T=500$ (drift warns at a median step of 71), not a measured lead.}
+censoring at $T=500$ (in these 19 rollouts drift warns at a median step of 70), not a
+measured lead.}
 \label{tab:pergame}
 \small
 \setlength{\tabcolsep}{4pt}
@@ -115,7 +128,12 @@ controlled-object break (median difference 23 steps), as expected: a person mark
 object, which is usually the unpredictable serve, while the primary label waits until the object the actions drive is lost.
 Under the hand labels, drift again warns before MSE in 82\% of the 76 broken rollouts ($p=2\times10^{-11}$; 85\% in Boxing and
 100\% in Breakout and Freeway, but only 45\% in Pong), whereas the high-band correlation is earlier in only 41\% ($p=0.02$).
-Most hand-labelled breaks are early divergences that a phase-sensitive metric registers at the same time as MSE.
+The high-band correlation ties MSE in half of the 76 broken rollouts (38). In Breakout and Pong (19 of 37 rollouts) the
+hand-labelled breaks are early divergences that a phase-sensitive metric registers at the same time as MSE; in Freeway neither
+metric warns in 17 of the 19 broken rollouts; only in Boxing is the high band clearly earlier (90\%). Against the hand labels,
+however, neither metric is much of an early warning: drift precedes the human-marked break in only 51\% of rollouts (median
+lead 1 step; 2/17 in Breakout and 4/20 in Pong, but 16/20 in Boxing and 17/19 in Freeway), and MSE in 17\%. Drift beats MSE
+here mainly because MSE is even later, not because drift anticipates what a person sees.
 
 \begin{table}[!tbp]
 \centering
@@ -169,7 +187,8 @@ for SSIM).
 unchanged and alters only its interference with the rest of the frame, which largely cancels in each ring average. Drift and the
 high-band share are at chance (0.52 and 0.51), while MSE (0.68) and the band correlations (0.62--0.64) carry the information.
 \item \textbf{Breakout} (blur as well as divergence): SSIM separates best (0.95), followed by the mid-band correlation (0.87) and MSE
-(0.86); drift reaches 0.77.
+(0.86); drift reaches only 0.77. In Breakout, drift's advantage is therefore in timing alone (4 of 4 rollouts, $p=0.06$), not
+in separability, and Breakout supports the degradation claim only weakly.
 \item \textbf{Freeway}: most metrics separate well (0.75--0.93, best the low-band correlation at 0.93; the high-band share only
 0.66), because after the chicken breaks the rollouts also drift further from the real video overall.
 \end{itemize}
@@ -177,8 +196,9 @@ The high-band correlation keeps phase within a band and never warns later than M
 in timing, not separability. In Boxing the mid- and high-band correlation errors do not separate post-break frames from all other
 frames (AUROC 0.53 and 0.51), because they saturate within 15--20 steps at about 70\% (mid band) and 80\% (high band) of their
 chance level, long before
-most breaks. The bottom row of Fig.~\ref{fig:leads}c, the tracker's own object-position error, is a reference rather than a
-candidate warning metric, since the break label is derived from it.
+most breaks. The bottom row of Fig.~\ref{fig:leads}c is the tracker's maximum position error over all tracked objects (in Breakout and
+Pong usually the ball). It is shown for reference only: the primary label is derived from the controlled object's error, not
+from this one, which is why it separates post-break frames poorly in Pong (0.52) and Breakout (0.73).
 
 \paragraph{A floor on the open-loop horizon.}
 The all-object break shows a limit that no metric can warn about. In 15 of 17 broken Breakout rollouts, 17 of 20 Pong rollouts
@@ -190,13 +210,3 @@ diverge here. Freeway confirms the explanation: its traffic is deterministic, an
 $t\le25$ (median 249). Early-warning claims should therefore be made against failures the model could have avoided, which is why
 the controlled-object break is the primary label.
 
-\begin{figure}[!tbp]
-\centering
-\includegraphics[width=\linewidth]{../figures/fig3_lead_times.pdf}
-\caption{\textbf{Early warning.} (a) Lead time (break step $-$ warning step) of each metric under the controlled-object label,
-$\theta=0.5$; boxes show the median and IQR over the broken rollouts in which the metric warns, dots individual rollouts coloured
-by game. (b) Median lead as a function of the threshold $\theta$; line colours are the metric (box) colours of (a), not game
-colours. (c) Per-game AUROC of each error for separating post-break from all other frames (dots coloured by game as in a; dotted
-line: chance). The bottom row is the tracker's object-position error, shown for reference.}
-\label{fig:leads}
-\end{figure}

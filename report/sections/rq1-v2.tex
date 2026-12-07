@@ -28,6 +28,16 @@ curve) measures, without fixing a threshold, how well a per-frame error separate
 the probability that a randomly chosen post-break frame has the larger error (ties count one half), so 0.5 is chance and 1 is
 perfect separation. IQR is the interquartile range (25th to 75th percentile).
 
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig1_drift_vs_horizon.pdf}
+\caption{\textbf{Spectral drift against horizon.} Top: $\log_{10}$ ratio of the mean generated to the mean real radial spectrum
+at seven horizons (shading marks the low, mid and high bands). Bottom: errors normalised by their real-vs-real chance level
+(median and IQR over 20 rollouts, log scale). Dotted: the warning threshold $\theta=0.5$; dashed grey: chance; dashed black:
+median controlled-object break.}
+\label{fig:drift}
+\end{figure}
+
 \paragraph{The spectrum loses energy from the top down.}
 Figure~\ref{fig:drift} (top) shows the ratio of the mean generated to the mean real radial spectrum at several horizons.
 In \textbf{Breakout} the low band is unchanged at $t=499$ (mean $\log_{10}$ ratio $-0.00$), while the mid and high bands
@@ -37,7 +47,10 @@ signature of blurring. The first generated frame ($t=4$) already lacks high-band
 $t=25$ and then regrows, together with the mid band, from $t=50$ onward. In \textbf{Boxing} the loss is
 much larger and reaches every band ($-1.33$, $-1.59$ and $-1.60$ for low, mid and high at $t=499$): the generated boxers fade
 until the ring is nearly empty. Because the static ring dominates the low band, the low band's \emph{share} rises
-($\log_2$ ratio $+0.32$) while the mid and high shares collapse ($-3.11$, $-2.43$; Fig.~\ref{fig:bandmap}, bottom). In
+while the mid and high shares collapse (median over the last 50 steps of the per-frame $\log_2$ share ratio: $+0.32$, $-3.11$ and
+$-2.43$; Fig.~\ref{fig:bandmap}, bottom). These are a different statistic from the $\log_{10}$ ratios of mean spectra above: a
+share weights each radius by its power, and a median of per-frame ratios differs from a ratio of means when the fade is uneven
+across frames and rollouts. In
 \textbf{Pong} the spectrum is the most stable. The low band stays within $\pm0.01$ in $\log_{10}$ at every horizon shown and the mid band within $\pm0.04$; only the
 high band moves, swinging between over-representation ($+0.15$ at $t=25$, $+0.17$ at $t=100$) and under-representation
 ($-0.16$ at $t=50$, $-0.22$ at $t=300$, $-0.11$ at $t=499$) as slightly misplaced or missing sprites add or remove edge energy. \textbf{Freeway} is the best-modelled game: every band
@@ -47,7 +60,16 @@ are too small to register in $P(r)$.
 None of these losses is a quantisation artefact. Averaged over $t\ge4$, the mean spectra stay at least 75 times ($19$\,dB)
 above the 8-bit quantisation floor of Section~\ref{sec:background} at every radius in every game (minimum ratio 102 for real
 and 75 for generated frames, both in Pong's high band), and at $t=499$, where the losses above are quoted, the generated spectra
-are still at least 38 times ($16$\,dB) above it (Boxing, $r=32$).
+are still about 38 times ($16$\,dB) above it at the lowest point (Boxing, $r=32$).
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig2_band_corr_map.pdf}
+\caption{\textbf{Band $\times$ horizon.} Top: median band-limited correlation between generated and real frames in 10-step bins.
+Bottom: $\log_2(E_b^{\text{gen}}/E_b^{\text{real}})$, where $E_b$ is band $b$'s share of the non-DC radial spectrum
+$\sum_{r=1}^{32}P(r)$ (median and IQR).}
+\label{fig:bandmap}
+\end{figure}
 
 \paragraph{Which band departs first.}
 For each rollout we take the step at which each band's correlation error first exceeds half its chance level for 5 steps (the
@@ -89,6 +111,14 @@ displaced sprite leaves its own power unchanged and alters only its interference
 cancels in the ring average of $P(r)$ (Eq.~\eqref{eq:spriteshift}). In Freeway all three stay well below chance (median $u$
 of 0.26, 0.24 and 0.70 for MSE, SSIM and drift): the generated video remains close to the real one throughout.
 
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/figS1_temporal_spectrum.pdf}
+\caption{\textbf{Temporal spectrum.} Flicker index: fraction of the temporal energy, summed over pixels, above $f_s/4$ in a
+causal 32-step Hann window (median and IQR; undefined for $t<31$).}
+\label{fig:flicker}
+\end{figure}
+
 \paragraph{Temporal spectrum: smoothing, not flicker.}
 The temporal flicker index, the fraction of the frame's temporal energy (summed over all pixels, non-DC, causal 32-step Hann
 window) that lies above $f_s/4$, is \emph{lower} for generated than
@@ -97,6 +127,14 @@ in Boxing and 0.138 vs.\ 0.142 in Freeway. The generated video has the lower ind
 (Wilcoxon $p<0.001$ in every game). DIAMOND's rollouts are
 therefore temporally low-passed as well: motion is smoothed rather than jittered, and the dominant temporal artefact is
 disappearance (Boxing) rather than flicker.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.7\linewidth]{../figures/figS2_upsampling_peaks.pdf}
+\caption{\textbf{Upsampling check.} Mean 2D log power spectra of real and generated frames ($t\ge4$, all rollouts) and their
+difference, with local maxima flagged by \texttt{find\_periodic\_peaks} (circles).}
+\label{fig:peaks}
+\end{figure}
 
 \paragraph{No upsampling peaks.}
 The generated spectra show none of the periodic grid peaks that upsampling layers can leave in generated
@@ -131,37 +169,3 @@ points show no peaks. This is consistent
 with DIAMOND's architecture, whose U-Net upsamples by nearest-neighbour interpolation followed by a convolution rather than by
 transposed convolutions, the remedy recommended by~\citet{durall2020watch}.
 
-\begin{figure}[!tbp]
-\centering
-\includegraphics[width=\linewidth]{../figures/fig1_drift_vs_horizon.pdf}
-\caption{\textbf{Spectral drift against horizon.} Top: $\log_{10}$ ratio of the mean generated to the mean real radial spectrum
-at seven horizons (shading marks the low, mid and high bands). Bottom: errors normalised by their real-vs-real chance level
-(median and IQR over 20 rollouts, log scale). Dotted: the warning threshold $\theta=0.5$; dashed grey: chance; dashed black:
-median controlled-object break.}
-\label{fig:drift}
-\end{figure}
-
-\begin{figure}[!tbp]
-\centering
-\includegraphics[width=\linewidth]{../figures/fig2_band_corr_map.pdf}
-\caption{\textbf{Band $\times$ horizon.} Top: median band-limited correlation between generated and real frames in 10-step bins.
-Bottom: $\log_2(E_b^{\text{gen}}/E_b^{\text{real}})$, where $E_b$ is band $b$'s share of the non-DC radial spectrum
-$\sum_{r=1}^{32}P(r)$ (median and IQR).}
-\label{fig:bandmap}
-\end{figure}
-
-\begin{figure}[!tbp]
-\centering
-\includegraphics[width=\linewidth]{../figures/figS1_temporal_spectrum.pdf}
-\caption{\textbf{Temporal spectrum.} Flicker index: fraction of the temporal energy, summed over pixels, above $f_s/4$ in a
-causal 32-step Hann window (median and IQR; undefined for $t<31$).}
-\label{fig:flicker}
-\end{figure}
-
-\begin{figure}[!tbp]
-\centering
-\includegraphics[width=0.7\linewidth]{../figures/figS2_upsampling_peaks.pdf}
-\caption{\textbf{Upsampling check.} Mean 2D log power spectra of real and generated frames ($t\ge4$, all rollouts) and their
-difference, with local maxima flagged by \texttt{find\_periodic\_peaks} (circles).}
-\label{fig:peaks}
-\end{figure}

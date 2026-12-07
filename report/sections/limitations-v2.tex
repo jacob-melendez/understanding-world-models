@@ -55,7 +55,8 @@ while Pong's and Freeway's spectra hold even as their objects drift. The convolu
 of a mild low-pass filter applied at every step, and the shift theorem explains why misplaced sprites barely register in the
 power spectrum but do register in the phase-sensitive band correlation. Temporally, the rollouts are smoother than real play, not
 more flickery. As an early warning for losing the controlled object, spectral drift beats MSE when the failure is degradation and
-not when it is misplacement, and hand labels confirm that the object tracker behind the failure labels measures what a person sees. A zero-phase
+not when it is misplacement, and blind hand labels match the tracker's all-object breaks to a median of 2 steps, so the tracker sees what a person sees;
+the controlled-object label used for RQ2 deliberately fires later than a person's first visible divergence. A zero-phase
 spectral correction inside the loop did not help, because a filter that changes only magnitudes cannot move an object back. The
 aliasing extension showed that a next-frame predictor trained on undersampled periodic motion must learn the folded motion, and
 that motion blur only attenuates it, by $|\mathrm{sinc}|$. Overall, power-spectrum and phase-sensitive metrics are complementary
@@ -75,11 +76,11 @@ power in every band (fading); Pong and Freeway stay close. Correlation: the high
 Pong and Boxing; all bands go together at Breakout's serve; Freeway is reversed because its traffic is identical across
 episodes. Generated video is temporally smoother than real play. & Windowed DFT and PSD, convolution theorem ($|H(r)|^{2t}$),
 band-pass filtering and correlation, temporal DFT \\
-RQ2: is spectral drift an early warning? (\S\ref{sec:rq2}) & Yes for degradation (Boxing, $p<10^{-3}$; Breakout 4 of 4, too few for significance), no for misplacement
-(Pong). In Freeway MSE never warns at the primary threshold ($\theta=0.5$), while drift gives an early, generic warning. & Shift theorem, Parseval, band-pass
+RQ2: is spectral drift an early warning? (\S\ref{sec:rq2}) & Yes for degradation (Boxing, $p<10^{-3}$; Breakout 4 of 4 by timing only, too few for significance and with lower AUROC
+than MSE), no for misplacement (Pong). In Freeway MSE never warns at the primary threshold ($\theta=0.5$), while drift gives an early, generic warning. & Shift theorem, Parseval, band-pass
 correlation \\
-RQ3: can a filter help? (\S\ref{sec:rq3}) & No. A zero-phase spectral equaliser in the loop never delayed the loss of the
-controlled object and made every pixel-level measure worse. & Zero-phase filters, convolution theorem, ringing of sharp
+RQ3: can a filter help? (\S\ref{sec:rq3}) & No. A zero-phase spectral equaliser in the loop gave no significant change in when the
+controlled object was lost ($p\ge0.63$) and made every pixel-level measure worse. & Zero-phase filters, convolution theorem, ringing of sharp
 frequency-domain edges \\
 Extension (\S\ref{sec:extension}) & A learned predictor reproduces the wagon-wheel fold exactly. Motion blur attenuates the
 aliased motion by $|\mathrm{sinc}|$ but cannot unfold it. & Sampling theorem, aliasing, box filter as an imperfect
