@@ -35,7 +35,7 @@ have lost energy ($-0.14$ and $-0.19$, i.e.\ 28\% and 35\% less power). Over the
 $E_\text{high}^{\text{real}}$, and the mid-band share is $2^{-0.53}=0.69$ times its real value. This is the
 signature of blurring. The first generated frame ($t=4$) already lacks high-band power ($-0.22$); the deficit disappears by
 $t=25$ and then regrows, together with the mid band, from $t=50$ onward. In \textbf{Boxing} the loss is
-much larger and reaches every band ($-1.33$, $-1.60$ and $-1.60$ for low, mid and high at $t=499$): the generated boxers fade
+much larger and reaches every band ($-1.33$, $-1.59$ and $-1.60$ for low, mid and high at $t=499$): the generated boxers fade
 until the ring is nearly empty. Because the static ring dominates the low band, the low band's \emph{share} rises
 ($\log_2$ ratio $+0.32$) while the mid and high shares collapse ($-3.11$, $-2.43$; Fig.~\ref{fig:bandmap}, bottom). In
 \textbf{Pong} the spectrum is the most stable. The low band stays within $\pm0.01$ in $\log_{10}$ at every horizon shown and the mid band within $\pm0.04$; only the
@@ -44,9 +44,10 @@ high band moves, swinging between over-representation ($+0.15$ at $t=25$, $+0.17
 stays within $\pm0.05$ in $\log_{10}$ at every horizon shown ($-0.02$, $-0.02$ and $+0.02$ at $t=499$). Its traffic is
 deterministic and visible in the context frames, so the model reproduces it, and its failures (a chicken a few pixels off)
 are too small to register in $P(r)$.
-None of these losses is a quantisation artefact. The mean spectra stay at least 75 times ($19$\,dB) above the 8-bit
-quantisation floor of Section~\ref{sec:background} at every radius in every game (minimum ratio 102 for real and 75 for
-generated frames, both in Pong's high band).
+None of these losses is a quantisation artefact. Averaged over $t\ge4$, the mean spectra stay at least 75 times ($19$\,dB)
+above the 8-bit quantisation floor of Section~\ref{sec:background} at every radius in every game (minimum ratio 102 for real
+and 75 for generated frames, both in Pong's high band), and at $t=499$, where the losses above are quoted, the generated spectra
+are still at least 38 times ($16$\,dB) above it (Boxing, $r=32$).
 
 \paragraph{Which band departs first.}
 For each rollout we take the step at which each band's correlation error first exceeds half its chance level for 5 steps (the
@@ -101,7 +102,8 @@ disappearance (Boxing) rather than flicker.
 The generated spectra show none of the periodic grid peaks that upsampling layers can leave in generated
 images~\citep{durall2020watch}. Upsampling by 2 first inserts zeros, $x_u[n]=x[n/2]$ for even $n$ and $0$ otherwise, so
 $X_u(e^{j\omega})=X(e^{j2\omega})$: the spectrum is compressed by 2 and an \emph{image} of the baseband (imaging, the dual of
-aliasing) appears centred on $\omega=\pi$, i.e.\ at $k=N/2$ on each axis; a second stage adds images at multiples of $N/4$. The
+aliasing) appears centred on $\omega=\pi$, i.e.\ at $k=N/2$ on each axis; each further stage halves the spacing of the images. DIAMOND's denoiser upsamples in three stages ($8\to16\to32\to64$), so
+the images of DC would fall wherever $k_y$ and $k_x$ are both multiples of $N/8=8$ bins (other than DC itself). The
 interpolation filter that follows must remove them. A stride-2 transposed convolution is zero insertion followed by a learned
 kernel that need not have a null at $\omega=\pi$, so the images of the strong DC and low-frequency content can survive as peaks.
 DIAMOND's U-Net instead upsamples by nearest-neighbour interpolation followed by a convolution. Nearest-neighbour doubling is zero
@@ -109,7 +111,12 @@ insertion followed by the two-tap box $h=[1,1]$, whose frequency response
 \begin{equation}
   H(e^{j\omega})=1+e^{-j\omega}=2\cos(\omega/2)\,e^{-j\omega/2}
 \end{equation}
-has an exact zero at $\omega=\pi$; two stages give $H(e^{j\omega})H(e^{j2\omega})$, which also vanishes at $\omega=\pm\pi/2$. The
+has an exact zero at $\omega=\pi$; three stages give
+\begin{equation}
+  H(e^{j\omega})H(e^{j2\omega})H(e^{j4\omega})=\sum_{n=0}^{7}e^{-j\omega n}=8\cos\tfrac{\omega}{2}\cos\omega\cos 2\omega\,e^{-j7\omega/2},
+\end{equation}
+an 8-tap box with zeros at every nonzero multiple of $\pi/4$ ($k=8,16,24,32$); because the 2D response is separable, it vanishes
+at every point of the image grid. The
 images of DC therefore fall on nulls and those of nearby low frequencies are strongly attenuated. The mean 2D log spectra (Fig.~\ref{fig:peaks}) show no such grid. In Breakout, Pong and Boxing the generated-minus-real
 difference is negative almost everywhere (mean natural-log difference $-1.28$, $-0.34$ and $-2.35$ below $r=6$, and $-1.28$,
 $-1.17$ and $-2.67$ at $r\ge16$), and the local maxima our detector flags (24, 17 and 17) lie on or near the $k_x=0$ and $k_y=0$
@@ -117,12 +124,14 @@ axes at irregular radii (within one bin, except six peaks two to three bins off 
 and Pong). They reflect axis-aligned game structure (walls, brick rows, ring ropes) that the model preserves while it loses
 off-axis texture. In Freeway the difference is small and slightly positive ($+0.05$ below $r=6$, $+0.13$ at $r\ge16$), and the
 42 flagged maxima line up along $|k_x|\approx24$, next to the strong $|k_x|\approx21$ lines that the periodic lane-marking dashes
-put into the real spectrum: the model reproduces that pattern with a little extra high-frequency energy. A few flagged maxima
-happen to fall at $|\mathbf k|=16$ or $32$, but they sit among the others along these lines, not on a grid. This is consistent
+put into the real spectrum: the model reproduces that pattern with a little extra high-frequency energy. Some flagged maxima do fall on this grid
+($k_y,k_x$ both multiples of 8): none in Breakout, one in Pong and three in Boxing (on the axes at $|\mathbf k|=16$ or $32$), and
+eight in Freeway, six of them on the $|k_x|=24$ line. They sit among the other maxima along these lines, and the remaining grid
+points show no peaks. This is consistent
 with DIAMOND's architecture, whose U-Net upsamples by nearest-neighbour interpolation followed by a convolution rather than by
 transposed convolutions, the remedy recommended by~\citet{durall2020watch}.
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{../figures/fig1_drift_vs_horizon.pdf}
 \caption{\textbf{Spectral drift against horizon.} Top: $\log_{10}$ ratio of the mean generated to the mean real radial spectrum
@@ -132,7 +141,7 @@ median controlled-object break.}
 \label{fig:drift}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{../figures/fig2_band_corr_map.pdf}
 \caption{\textbf{Band $\times$ horizon.} Top: median band-limited correlation between generated and real frames in 10-step bins.
@@ -141,7 +150,7 @@ $\sum_{r=1}^{32}P(r)$ (median and IQR).}
 \label{fig:bandmap}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{../figures/figS1_temporal_spectrum.pdf}
 \caption{\textbf{Temporal spectrum.} Flicker index: fraction of the temporal energy, summed over pixels, above $f_s/4$ in a
@@ -149,9 +158,9 @@ causal 32-step Hann window (median and IQR; undefined for $t<31$).}
 \label{fig:flicker}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
 \centering
-\includegraphics[width=0.85\linewidth]{../figures/figS2_upsampling_peaks.pdf}
+\includegraphics[width=0.7\linewidth]{../figures/figS2_upsampling_peaks.pdf}
 \caption{\textbf{Upsampling check.} Mean 2D log power spectra of real and generated frames ($t\ge4$, all rollouts) and their
 difference, with local maxima flagged by \texttt{find\_periodic\_peaks} (circles).}
 \label{fig:peaks}

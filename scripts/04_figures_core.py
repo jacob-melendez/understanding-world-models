@@ -481,7 +481,7 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
     ax.set_yticks(range(len(names)), [METRIC_LABELS[m] for m in names], fontsize=6.5)
     ax.invert_yaxis()
     ax.set_xlim(0.3, 1.0)
-    ax.set_xlabel("AUROC (post- vs pre-break)")
+    ax.set_xlabel("AUROC (post-break vs all other frames)")
     ax.set_title("(c) separability", fontsize=8, loc="left")
     fig.tight_layout()
     savefig(fig, "fig3_lead_times")

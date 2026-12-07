@@ -72,7 +72,8 @@ $P_2[q]=P_1[q]e^{-j2\pi q\ell_0/K}$, so $c[\ell]$ is the
 autocorrelation of $p_1$ shifted by $\ell_0$ and peaks at $\ell=\ell_0$. Keeping only harmonics that are multiples of $L$ makes $c$
 periodic with one spoke period, which is why the lag is defined only modulo a spoke period. Zero-padding $P_1^*P_2$ by $32\times$
 before the inverse DFT adds no resolution: it evaluates the band-limited interpolation of $c$ on a finer grid, which locates the peak
-to a fraction of a sample. The lag is then wrapped to $[-\tfrac12,\tfrac12)$ spoke periods. On rendered pairs its error is below $0.0035$ spoke periods for $|\nu_{\text{alias}}|<0.45$.
+to a fraction of a sample. The lag is then wrapped to $[-\tfrac12,\tfrac12)$ spoke periods. On rendered pairs its error is below $0.005$ spoke periods (mean $7\times10^{-4}$) for $|\nu_{\text{alias}}|<0.45$, away
+from the blur null at $\nu=1$.
 It returns NaN when the $L$-th harmonic falls below 2\% of a static wheel's. Without that guard, a
 spoke-less frame locks onto the 4-fold structure of the pixel grid.
 \emph{Evaluation:} 61 values of $\nu$ in $[0,1.5]$, each with 5 spoke counts and 4 values of
@@ -80,7 +81,7 @@ $\psi_0$, for 20 clips per $\nu$. The predicted rate is the circular mean over c
 estimate(last input frame, CNN prediction). Spoke contrast is the $L$-th harmonic amplitude of the
 prediction relative to that of a static impulse frame.
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig4_aliasing_fold.pdf}
   \caption{Temporal aliasing in a learned next-frame predictor.

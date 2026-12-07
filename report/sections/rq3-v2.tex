@@ -33,10 +33,11 @@ ring boundaries. By the convolution theorem, sharp edges in frequency give a slo
 just as an ideal low-pass filter gives a sinc. This is the ringing at hard sprite edges discussed under Controls. Because
 the gain is the amplitude ratio, the output power is about $P_{\mathrm{ref}}$. With $G(0)=1$ the mean brightness is
 unchanged before clipping, and the $[0.5,2]$ clip limits the gain to $\pm 6$\,dB. Unit tests check that $G\equiv1$ leaves a
-frame unchanged, that the impulse response is real and even and the filter commutes with circular shifts (centroid and
+frame unchanged, that for a fixed gain $G$ the impulse response is real and even and the filter commutes with circular shifts (centroid and
 cross-correlation peak stay at zero lag), and that for a Gaussian-blurred ($\sigma=0.4$\,px) power-law image the filter
-driven by the sharp image's $P(r)$ cuts the log-spectral error by more than 50\%. The filter is applied to every generated frame
-\emph{before} the frame is quantised to 8 bits, stored and fed back as conditioning.
+driven by the sharp image's $P(r)$ cuts the log-spectral error by more than 50\%. The adaptive map as a whole commutes with shifts only approximately, because $G$
+is computed from the Hann-windowed $P_{\mathrm{gen}}$, which is not shift-invariant (Section~\ref{sec:toolkit}). The filter is applied to the denoiser's 8-bit output for every generated frame, and the filtered frame is re-quantised
+to 8 bits before it is stored and fed back as conditioning.
 
 \paragraph{Setup.} $P_{\mathrm{ref}}$ is the mean radial power over all frames of five \emph{separate} real episodes
 (seeds 2000--2004), so the reference never sees a test episode (a few frames, e.g.\ the deterministic start screen, are
@@ -55,29 +56,31 @@ persistent steps, so it is always $<T$). Paired tests are two-sided Wilcoxon sig
 differences dropped; with $n=10$ the smallest possible $p$ is 0.002, and on censored data the test is approximate. Spectral
 drift $D(t)$ is only a manipulation check, because the filter targets that statistic by construction.
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig5_correction.pdf}
   \includegraphics[width=\linewidth]{../figures/fig5_correction_pong.pdf}
   \includegraphics[width=\linewidth]{../figures/fig5_correction_boxing.pdf}
   \caption{RQ3 on Breakout (top), Pong (middle) and Boxing (bottom), 10 paired rollouts each, $T=500$. (a, a$'$)~Median
   and IQR of $D(t)$ and MSE. (b)~Breakout and Pong: no rollout reaches SSIM$<0.5$ in either condition, so each sequence's
-  mean SSIM over $t\ge4$ is shown instead; Boxing: paired SSIM$<0.5$ break steps (\texttt{none} censored at $T$, $\blacktriangle$).
+  mean SSIM over $t\ge4$ is shown instead; Boxing: paired SSIM$<0.5$ break steps; every unfiltered rollout is censored at $T$
+  ($\blacktriangle$), every filtered one breaks. \texttt{none} in vermillion, \texttt{spectral} in blue.
   Red: worse with the filter. (c)~Mean applied gain $G(r)$ and its IQR, with the low/mid/high bands shaded.}
   \label{fig:rq3}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig5_correction_horizons.pdf}
   \caption{Controlled-object break step (\texttt{ctrl\_break}, $d=4$\,px) per sequence, \texttt{none} vs \texttt{spectral}.
-  Open triangles: no break within $T=500$ (censored at $T$). Bars: medians with censoring. Green/red/grey: later/earlier/same
+  Dots: vermillion = \texttt{none}, blue = \texttt{spectral}, as in Fig.~\ref{fig:rq3}; open triangles: no break within $T=500$
+  (censored at $T$). Bars: medians with censoring. Green/red/grey: later/earlier/same
   break with the filter (equal pairs slightly jittered). Titles: sequences broken per condition, counts improved/unchanged/worse,
   Wilcoxon $p$. Source: \texttt{results/correction\_breaks\_summary.json}.}
   \label{fig:rq3-horizons}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig5_correction_boxing_frames.pdf}
   \caption{Boxing, sequence 0: real frames (top), the unfiltered rollout (middle; the boxers drift and then fade into the
@@ -102,7 +105,7 @@ drift $D(t)$ is only a manipulation check, because the filter targets that stati
   (median $t=33.5$, range 27--47).
 \end{itemize}
 
-\begin{table}[t]
+\begin{table}[!tbp]
 \centering\small
 \begin{tabular}{llcccc}
 \hline
@@ -142,7 +145,7 @@ Source: \texttt{results/correction\_breaks\_summary.json}.}
 
 \paragraph{Controls.}
 \begin{itemize}
-  \item \textbf{One pass on real frames} already costs SSIM: mean 0.884 (Breakout), 0.933 (Pong) and 0.878 (Boxing). This
+  \item \textbf{One pass on real frames} already costs SSIM: mean 0.884 (Breakout), 0.933 (Pong) and 0.883 (Boxing). This
   is Gibbs-like ringing from a ring-wise gain applied to hard sprite edges and flat backgrounds. One pass alone pushes
   50\% of real Breakout frames and 55\% of real Pong frames (23\% in Boxing) below their game's chance SSIM
   (\texttt{filter\_one\_pass\_on\_real} in \texttt{correction\_breaks\_summary.json}), so the early

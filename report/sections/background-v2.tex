@@ -74,7 +74,8 @@ A rollout is also sampled in time, one agent step every four emulator frames. Id
 spectrum of the continuous-time signal at every multiple of $f_s$~\citep{oppenheim1997signals}, so content above $f_s/2$
 aliases. In our extension, a wheel with $L$ identical spokes turning at $f_r$ revolutions per second looks the same after every
 $1/L$ of a turn, so its fundamental frequency is $L f_r$. Sampling at $f_s$ makes the normalised frequency $\nu = L f_r/f_s$
-indistinguishable from $\nu_{\text{alias}} = \nu - \lfloor\nu+\tfrac12\rfloor$: once $\nu>1/2$ the wheel appears to turn backwards,
-and at $\nu=1$ it appears to stand still. A camera shutter averages over the exposure time $\tau$, a temporal box filter whose
+indistinguishable from $\nu_{\text{alias}} = \nu - \lfloor\nu+\tfrac12\rfloor$: for $\tfrac12<\nu<1$ the wheel appears to turn
+backwards, at $\nu=1$ it appears to stand still, and for $1<\nu<\tfrac32$ it appears to turn slowly forwards again; the apparent
+rate is a sawtooth in $\nu$ with period 1. A camera shutter averages over the exposure time $\tau$, a temporal box filter whose
 frequency response $\mathrm{sinc}(f\tau)$ (times a linear phase) makes it an imperfect anti-aliasing filter
 (Section~\ref{sec:extension}).

@@ -5,19 +5,19 @@
 Every measurement in this report is a direct application of a topic from the course. Table~\ref{tab:concepts} is a map
 from each topic to where it is used and what it lets us conclude; the sections that follow give the details.
 
-\begin{table}[ht]
+\begin{table}[!tbp]
 \centering
 \caption{\textbf{Course topics and where they are used.} Weeks follow the course schedule given in the proposal.}
 \label{tab:concepts}
 \small
 \renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\linewidth}{@{}p{0.2\linewidth}X@{}}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}X@{}}
 \toprule
 Course topic & Use in this project and what it shows \\
 \midrule
 Sampling and quantisation (weeks 1--2) &
 Each frame is a $64\times64$ sampling of the $210\times160$ screen. The \texttt{INTER\_AREA} resize is a box
-anti-aliasing filter followed by decimation (\S\ref{sec:data}). Time is sampled at one agent step per four emulator
+(imperfect anti-aliasing) filter followed by decimation (\S\ref{sec:data}). Time is sampled at one agent step per four emulator
 frames (\S\ref{sec:extension}). The 8-bit quantisation noise, $\Delta^2/12$ per channel with $\Delta=1/255$, sets a white
 floor in the power spectrum (\S\ref{sec:background}). The measured spectra stay well above that floor, so the high-band losses
 we report are not quantisation artefacts (\S\ref{sec:rq1}). \\
@@ -47,7 +47,7 @@ domain, hence a zero-phase filter that reshapes the spectrum without moving cont
 DFT windowing and leakage (week 7) &
 A finite frame is a product with a rectangle, so its DTFT is periodically convolved with a Dirichlet kernel, which the DFT
 samples. The Hann window cuts the
-leakage of an off-bin tone from $6.6\%$ to $3.8\times10^{-4}$ at the price of a wider main lobe, and it attenuates the frame
+leakage of an off-bin tone from $6.6\%$ to $1.1\times10^{-4}$ at the price of a wider main lobe, and it attenuates the frame
 borders, a caveat we carry into the analysis (\S\ref{sec:toolkit}). \\
 Nyquist rate and aliasing (week 7) &
 Spatial frequencies run up to Nyquist, $r=32$ cycles per frame. Zero-insertion upsampling creates spectral \emph{images} (the dual of aliasing). We check for the periodic peaks these leave in

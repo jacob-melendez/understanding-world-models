@@ -39,7 +39,8 @@ so by the modulation property
 \end{equation}
 The three shifted kernels cancel each other's side lobes (first side lobe at $-31.5$\,dB, decaying as $1/k^3$), but the main lobe
 now spans $\pm2$ bins null to null, twice the rectangular width. For an off-bin tone at $k=8.5$, the fraction of energy more than
-three bins away is $6.6\%$ without a window and $3.8\times10^{-4}$ with Hann (Fig.~\ref{fig:validation}f).
+three bins away is $6.6\%$ without a window and $3.8\times10^{-4}$ with Hann (Fig.~\ref{fig:validation}f), of which
+$2.7\times10^{-4}$ is the $r=1$ residual explained below; the window's own far leakage is $1.1\times10^{-4}$.
 (Removing the frame mean \emph{before} windowing leaves a small residual DC term shaped like the window's
 transform, visible at $r=1$ in Fig.~\ref{fig:validation}f; it is negligible next to the low-band power of real
 frames.)
@@ -74,7 +75,7 @@ interpret it through baselines and averages rather than absolute values.
 Two further caveats follow from the definitions: the periodic Hann window is zero on the first row and column and
 small near the borders, so changes confined to the frame edges (score bars, walls) are strongly attenuated in $P(r)$;
 and on a blank frame $P(r)\approx0$, so $\log(P+\epsilon)$ saturates at $\log\epsilon$ and a single blank
-generated frame yields $D\approx20$. We therefore summarise $D(t)$ with medians across sequences.
+generated frame yields $D\approx15$--$19$ on our games. We therefore summarise $D(t)$ with medians across sequences.
 
 \paragraph{Per-step metrics.}
 With $P_g^{(t)}$ and $P_r^{(t)}$ the radial spectra of generated and real frame $t$, the \emph{spectral drift} is
@@ -115,7 +116,7 @@ $F(t)=\sum_{f>0.25}|X_f|^2/\sum_{f>0}|X_f|^2$, summed over pixels. A pixel alter
 temporal Nyquist) gives $F=1.000$; a slow $0.05$ cycles/step drift gives $F=7\times10^{-7}$. Because the window
 sums are quadratic forms in the samples, we evaluate them exactly from the Gram matrix $VV^\top$ of the
 $[T,4096]$ video, which makes the 500-step computation cheap. The full set of per-frame metrics for a 500-step
-sequence takes under one second on a 4-core CPU.
+sequence takes about one second on a 4-core CPU.
 
 \paragraph{Early-warning rule (baseline version).}
 The toolkit implements the proposal's rule, described here. Section~\ref{sec:rq2} replaces both its calibration and its
@@ -151,7 +152,7 @@ our ring-normalised peak detector exactly at $(-32,-32)$, $(0,-32)$, $(0,\pm16)$
 ranked above all other local maxima; on clean noise it reports nothing in the test seed (about $0.5$ spurious
 weak pairs per map on average at $z=4$).
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig0_validation.pdf}
   \caption{Toolkit validation. (a--c) Test images. (d) Measured $P(r)$ of power-law noise (dots, Hann window,

@@ -12,8 +12,10 @@ reward/termination model and an actor-critic policy. The real system is the Arca
 real trajectory is a deterministic function of the seed and the actions. Frames go through DIAMOND's own
 preprocessing: 1--30 random no-ops at reset (drawn from the seeded env RNG), frame skip 4, a max over the last two
 emulator frames (which suppresses sprite flicker), and an \texttt{INTER\_AREA} (box-filter) resize from
-$210\times160$ to $64\times64$ RGB. That resize is an anti-aliasing low-pass filter followed by downsampling, so the
-data are already band-limited relative to the native screen before any of our spectra are taken. One agent step
+$210\times160$ to $64\times64$ RGB. That resize is a box (area-averaging) low-pass filter followed by downsampling. The box only partly suppresses content
+above the new Nyquist frequency ($|H|=2/\pi$ at $r=32$ and $0.30$ at $r=48$, which folds onto $r=16$;
+Section~\ref{sec:background}), so the frames contain some aliased detail. DIAMOND was trained on frames resized the same way,
+so this aliasing is part of the target statistics. One agent step
 is 4 emulator frames, so the sampling rate in time is $f_s = 1$~step$^{-1}$ = 15~Hz of game time.
 
 \paragraph{Action policy.}
@@ -50,7 +52,7 @@ temporal neighbours on Breakout and Pong (5--7$\times$ on Boxing), and that the 
 random actions in every game. We also checked that replaying each stored seed and action sequence in a fresh emulator
 reproduces all 500 stored real frames bit for bit, and that $\hat x_{0:3} = x_{0:3}$ exactly.
 
-\begin{table}[h]
+\begin{table}[!tbp]
 \centering\small
 \begin{tabular}{lccccccc}
 \toprule
@@ -90,7 +92,7 @@ $k\approx6$, the low band, with side lobes decaying as $1/k$ above. Losing or bl
 shows up first in the high band, whereas a fading large sprite also removes low-band power, as seen in Boxing
 (Section~\ref{sec:rq1}). The band edges $r=6$ and $r=16$ correspond to spatial periods of about 11 and 4 pixels.
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{../figures/figS0_alignment.png}
 \caption{Real emulator (top of each pair) vs.\ DIAMOND open-loop rollout under the same actions (bottom), seed 1000,
@@ -102,7 +104,7 @@ every 5 steps (last column $t=49$). Green frames are the shared context $t<4$.}
 A \emph{break} is the step at which a rollout has unambiguously failed; RQ2 asks whether a metric warns before it. The report uses
 these labels, defined below:
 \begin{itemize}
-\item \textbf{controlled-object break} (primary, RQ2): the object the actions drive (Breakout paddle, Pong agent paddle, Boxing
+\item \textbf{controlled-object break} (primary label for RQ2 and RQ3): the object the actions drive (Breakout paddle, Pong agent paddle, Boxing
 player, Freeway chicken) is missing from the generated frame, or more than $d=4$\,px from its real position, for 10 consecutive steps;
 \item \textbf{hand label} (RQ2, as planned in the proposal): the first step at which a human judges that the generated game has
 visibly stopped being the real one (Section~\ref{sec:handlabels});
@@ -110,7 +112,7 @@ visibly stopped being the real one (Section~\ref{sec:handlabels});
 opponent where there is one; in Breakout, Pong and Boxing it is dominated by unpredictable serves (in Freeway, where only the
 chicken is tracked, it equals the controlled-object break);
 \item \textbf{chance-level SSIM break} (secondary): SSIM stays below the real-vs-real median for 10 steps;
-\item \textbf{proposal SSIM break} (RQ3 horizon and a robustness check): SSIM stays below $0.5$ for 10 steps. It never fires on
+\item \textbf{proposal SSIM break} (robustness check in RQ2 and RQ3): SSIM stays below $0.5$ for 10 steps. It never fires on
 this data, and explaining why motivates the others.
 \end{itemize}
 The break detector of \S\ref{sec:toolkit} (SSIM below 0.5 for 10 consecutive steps) never fires on this data: the
@@ -168,7 +170,8 @@ An object \emph{fails} at step $t$ if it is present in the real frame and is eit
 centroid is more than $d$ pixels away. Objects absent in the real frame are skipped. If the object that was failing is
 briefly absent in the real frame (at most 3 steps, e.g.\ the ball merged with the paddle), the step is neutral: it neither
 counts toward nor resets the run. \texttt{object\_break} is the first $t\ge4$ that starts 10 failing steps. We use $d=4$~px,
-which is 10 native pixels and about 1.5 steps of ball motion. For objects already visible in the context frames, the
+which is 10 native pixels horizontally and about 13 vertically ($4\times2.5$ and $4\times3.3$; the resize is anisotropic,
+Section~\ref{sec:background}) and about 1.5 steps of ball motion. For objects already visible in the context frames, the
 early errors ($t\in[4,14]$) are mostly below $d$: the 90th percentile is 0.01~px for the controlled paddles, 0.03~px for the
 Freeway chicken, 3.3~px for the Pong
 computer paddle, and 2.9 and 4.2~px for the white and black boxer (7\% and 11\% of the early boxer errors exceed $d$). The large early ball errors (median 16~px in Breakout, 3.3~px in Pong) are genuine divergences, not tracking
@@ -177,7 +180,7 @@ noise. By comparison, the same tracker between two \emph{different} real episode
 every per-step metric at chance level on 40 real-vs-real pairs per game). The Freeway value is small because both chickens
 move up the same column, so only their height can differ.
 
-\begin{table}[h]
+\begin{table}[!tbp]
 \centering\small
 \begin{tabular}{lcccc}
 \toprule
@@ -224,7 +227,7 @@ black boxer briefly split by the white boxer's arm, a paddle mostly hidden behin
 detections. Each lasts only a few
 steps, so the 10-step persistence rule absorbs it.
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{../figures/figS3_tracking_examples.pdf}
 \caption{Tracked centroids (cyan: real, magenta: DIAMOND) for one sequence per game. A red frame marks steps at or after
