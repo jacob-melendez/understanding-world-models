@@ -40,7 +40,8 @@ driven by the sharp image's $P(r)$ cuts the log-spectral error by more than 50\%
 
 \paragraph{Setup.} $P_{\mathrm{ref}}$ is the mean radial power over all frames of five \emph{separate} real episodes
 (seeds 2000--2004), so the reference never sees a test episode (a few frames, e.g.\ the deterministic start screen, are
-identical across episodes, which is negligible for a mean over 2500 frames). The test set for each of Breakout, Pong and Boxing is 10
+identical across episodes, which is negligible for a mean over 2500 frames). RQ3 was run on Breakout, Pong and Boxing; Freeway, the best-modelled game, was added to the study later and
+not tested. The test set for each of the three games is 10
 sequences (seeds 1000--1009, $T=500$) of real frames and actions. Each is rolled out twice from the same four real context
 frames with the same diffusion-noise seed: without the filter (\texttt{none}) and with it (\texttt{spectral}). Each condition took
 5--7.2\,min on 4 CPU cores; re-running Breakout and Pong reproduced the previously committed per-step metrics,

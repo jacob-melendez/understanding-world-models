@@ -21,20 +21,22 @@
 \maketitle
 
 \begin{abstract}
-World models generate video by feeding their own predictions back as input, and their rollouts drift away from reality.
-We use 2D and temporal Fourier analysis to locate that drift in frequency. We ran DIAMOND, a diffusion world model, and the
-real Atari emulator on the same action sequences, producing 60 paired 500-step videos (Breakout, Pong and Boxing, 20 each).
-For each step we computed radial power spectra, a spectral drift $D(t)$, band-limited correlations and a temporal flicker
-index. \textbf{RQ1:} rollouts lose spectral energy from the top down. In Pong and Boxing the high band ($r\ge16$) decorrelates
-first and the low band last (Pong: median step 9 vs.\ 26; Boxing: 10.5 vs.\ 19.5), and the generated video is temporally smoother than real
-play. MSE and SSIM settle at or below the level of an unrelated real frame once trajectories diverge, but spectral drift rises above
-it (median 1.5 and 7.3 times chance in Breakout and Boxing). \textbf{RQ2:} against an object-tracking label for losing the
-controlled object, drift warns before MSE in 77\% of 31 broken rollouts ($p<10^{-3}$) and the high-band correlation in 71\%
-($p<10^{-4}$). Varying the threshold, the label or the calibration one at a time leaves the drift result intact; the high-band result
-survives a change of threshold but not of calibration. By the shift theorem drift cannot see
-positional errors, and it is indeed uninformative in Pong. \textbf{RQ3:} a zero-phase filter that pushes each generated frame's
-spectrum back toward real statistics made rollouts worse. \textbf{Extension:} a CNN trained on an undersampled rotating wheel
-learns the folded (wagon-wheel) motion exactly; motion blur attenuates the aliased motion by $|\mathrm{sinc}|$ but does not
+World models generate video by feeding their own predictions back as input, so their errors compound and long rollouts drift
+away from reality. We treat these rollouts as sampled 2D signals and use the tools of the course, the windowed DFT, power
+spectral density, band-pass filtering, correlation, and the shift and convolution theorems, to locate the drift in frequency.
+We ran DIAMOND, a diffusion world model, and the real Atari emulator on the same action sequences, producing 80 paired
+500-step videos (Breakout, Pong, Boxing and Freeway, 20 each), and computed for every step the radial power spectrum, a
+spectral drift $D(t)$, band-limited correlations and a temporal flicker index. \textbf{RQ1:} where the model visibly fails, it
+fails from the top of the spectrum down: Breakout blurs, Boxing fades, and in Pong and Boxing the high band ($r\ge16$)
+decorrelates before the low band (median step 9 vs.\ 26 and 10.5 vs.\ 19.5). The generated video is also temporally smoother
+than real play. Once trajectories diverge, MSE and SSIM settle at or below the error between two unrelated real episodes,
+whereas spectral drift rises above it when the failure is blur or fading. \textbf{RQ2:} against an object-tracking label for
+losing the controlled object, which hand labels confirm, drift warns before MSE when the failure is degradation (Boxing: 85\%
+of rollouts, $p<10^{-3}$; Breakout: all four) but not when it is misplacement (Pong), exactly as the shift theorem predicts: a
+moved sprite leaves its own power unchanged. \textbf{RQ3:} a zero-phase filter that pushes each generated frame's spectrum back
+toward real statistics never delayed the loss of the controlled object and made every pixel-level measure worse, because
+magnitude cannot correct position. \textbf{Extension:} a CNN trained on an undersampled rotating wheel learns the folded
+(wagon-wheel) motion exactly; motion blur, a temporal box filter, attenuates the aliased motion by $|\mathrm{sinc}|$ but cannot
 remove it.
 \end{abstract}
 

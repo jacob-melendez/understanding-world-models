@@ -3,14 +3,15 @@
 \label{sec:limitations}
 
 \begin{itemize}
-\item \textbf{Scale.} Three games, 20 rollouts each, one world model (DIAMOND's released Atari-100k checkpoints), run on a CPU.
-Only 4 Breakout and 7 Pong rollouts have a controlled-object break, so the RQ2 paired tests are dominated by Boxing (20 of 31
-breaks), and the per-game results for Breakout and Pong are descriptive rather than significant.
-\item \textbf{Break labels.} The proposal's label (SSIM $<0.5$ for 10 steps) fired in none of the 60 rollouts, because
-DIAMOND's frames stay structurally similar to the real ones even after the game state has diverged. The object-tracking labels
-that replaced it depend on hand-set colour masks, a 4\,px distance and a 10-step persistence. The tracker finds 98.6--100\% of
-objects in real frames, and the conclusions hold for $d=3$--8\,px, but the labels were spot-checked on contact sheets rather
-than hand-labelled.
+\item \textbf{Scale.} Four games, 20 rollouts each, one world model (DIAMOND's released Atari-100k checkpoints), run on a CPU.
+Only 4 Breakout and 7 Pong rollouts have a controlled-object break, so their per-game RQ2 results are descriptive rather than
+significant, and the pooled tests are dominated by Boxing and Freeway. DIAMOND's CPU generation is not bit-for-bit
+reproducible: a few generated sequences diverged between two runs after 15--71 steps, so every result here is computed from one
+fixed set of rollouts (the one that was hand-labelled).
+\item \textbf{Break labels.} The proposal's label (SSIM $<0.5$ for 10 steps) fired in none of the rollouts, because DIAMOND's
+frames stay structurally similar to the real ones even after the game state has diverged. The object-tracking labels that
+replaced it depend on hand-set colour masks, a 4\,px distance and a 10-step persistence. Hand labels agree closely with them
+(Section~\ref{sec:rq2}), but they come from a single labeller, so we cannot estimate the agreement between labellers.
 \item \textbf{Stochastic events.} Ball serves and the Boxing opponent's moves cannot be predicted from four context frames, and
 they put a floor of about 6--19 steps (median all-object break) on the open-loop horizon. They also make the absolute RQ2 lead
 times in Breakout and Pong reflect when the trajectories first diverged rather than how far ahead a metric saw the paddle
@@ -22,11 +23,15 @@ zero and $D(t)$ grows with $|\log\epsilon|$; this inflates drift in late Boxing 
 band edges ($r=6$ and $16$) are fixed and were not tuned.
 \item \textbf{Calibration.} The chance level is estimated from 40 real-vs-real pairs per game at the same step. It assumes that
 unrelated real episodes are a fair stand-in for ``as wrong as a realistic frame can be'', which is less true early on, when
-all episodes start from similar screens.
+all episodes start from similar screens. It also makes the RQ1 departure order depend on each game's own statistics: in Freeway, where traffic is
+identical across episodes, the low-band chance level is so small that the low band departs first.
 \item \textbf{RQ3.} The zero-phase correction made rollouts worse, so we could not show that spectral information helps
 \emph{inside} the loop. We tested one filter family and one reference spectrum, on 10 sequences per game (Breakout, Pong and
 Boxing; Section~\ref{sec:rq3}). With $n=10$ the paired tests can detect only large effects, and Pong's controlled-object breaks
 turned out to depend on the sampler's noise, so its RQ3 horizon comparison is noisy.
+\item \textbf{Freeway's early warning.} In Freeway MSE never reaches the warning threshold, so the paired test counts drift as
+earlier in every broken rollout. Drift's Freeway warning is generic (it also fires in the one rollout that never breaks), so the
+pooled RQ2 percentages overstate the chicken-specific warning; the per-game table is the fair summary.
 \item \textbf{Aliasing extension.} The wheel experiment uses a small CNN on synthetic 32$\times$32 frames, not a world model
 trained on game play; it shows what an MSE-optimal predictor must do, not what DIAMOND does.
 \end{itemize}
@@ -44,17 +49,41 @@ only the committed \texttt{results/} files.
 \section{Conclusion}
 \label{sec:conclusion}
 
-Viewed through the DFT, DIAMOND's open-loop rollouts fail in a structured way. Spatially, they lose energy from the top down.
-In Pong and Boxing the high band decorrelates first and the low band last, which qualitatively resembles an autoregressive
-loop that applies a mild low-pass filter at every step; in Breakout most rollouts lose all bands together at the serve.
-Breakout blurs and Boxing fades, while Pong's spectrum holds even as its objects drift.
-Temporally, the rollouts are smoother than real play, not more flickery. Unlike MSE and SSIM, which settle at or below the chance level
-once the trajectories diverge, spectral drift rises above it in Breakout and Boxing, so it separates ``degraded'' from merely
-``different''; in Pong, whose failures are positional, it does not. As an
-early warning for losing the controlled object, drift and the high-band correlation warn before MSE in 77\% and 71\% of
-rollouts. The advantage is clearest when failure means degradation, and it vanishes when failure means misplacement, which
-the shift theorem hides from any power-spectrum metric. A spectral correction applied inside the loop did not help. The
-aliasing extension showed that a next-frame predictor trained on undersampled periodic motion must learn the folded motion,
-and that motion blur only attenuates it, by $|\mathrm{sinc}|$. Overall, power-spectrum and phase-sensitive metrics are
-complementary diagnostics for world-model rollouts. Spectral drift was the most robust early warning we found, and the
-high-band correlation, which keeps phase within a frequency band, never warned later than MSE in the primary analysis.
+Viewed through the DFT, DIAMOND's open-loop rollouts fail in a structured way, and the course's signal-processing tools explain
+each part of it (Table~\ref{tab:answers}). Spatially, the spectrum loses energy from the top down: Breakout blurs and Boxing fades,
+while Pong's and Freeway's spectra hold even as their objects drift. The convolution theorem explains the power loss as the effect
+of a mild low-pass filter applied at every step, and the shift theorem explains why misplaced sprites barely register in the
+power spectrum but do register in the phase-sensitive band correlation. Temporally, the rollouts are smoother than real play, not
+more flickery. As an early warning for losing the controlled object, spectral drift beats MSE when the failure is degradation and
+not when it is misplacement, and hand labels confirm that the automatic failure labels measure what a person sees. A zero-phase
+spectral correction inside the loop did not help, because a filter that changes only magnitudes cannot move an object back. The
+aliasing extension showed that a next-frame predictor trained on undersampled periodic motion must learn the folded motion, and
+that motion blur only attenuates it, by $|\mathrm{sinc}|$. Overall, power-spectrum and phase-sensitive metrics are complementary
+diagnostics for world-model rollouts.
+
+\begin{table}[ht]
+\centering\small
+\caption{\textbf{Answers at a glance.}}
+\label{tab:answers}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}p{0.19\linewidth}Xp{0.23\linewidth}@{}}
+\toprule
+Question & Answer & Course concepts behind it \\
+\midrule
+RQ1: where do rollouts fail spectrally? (\S\ref{sec:rq1}) & Power: Breakout loses mid/high-band power (blur), Boxing loses
+power in every band (fading); Pong and Freeway stay close. Correlation: the high band departs first and the low band last in
+Pong and Boxing; all bands go together at Breakout's serve; Freeway is reversed because its traffic is identical across
+episodes. Generated video is temporally smoother than real play. & Windowed DFT and PSD, convolution theorem ($|H(r)|^{2t}$),
+band-pass filtering and correlation, temporal DFT \\
+RQ2: is spectral drift an early warning? (\S\ref{sec:rq2}) & Yes for degradation (Boxing, Breakout), no for misplacement
+(Pong). In Freeway MSE never warns at all, while drift gives an early, generic warning. & Shift theorem, Parseval, band-pass
+correlation \\
+RQ3: can a filter help? (\S\ref{sec:rq3}) & No. A zero-phase spectral equaliser in the loop never delayed the loss of the
+controlled object and made every pixel-level measure worse. & Zero-phase filters, convolution theorem, ringing of sharp
+frequency-domain edges \\
+Extension (\S\ref{sec:extension}) & A learned predictor reproduces the wagon-wheel fold exactly. Motion blur attenuates the
+aliased motion by $|\mathrm{sinc}|$ but cannot unfold it. & Sampling theorem, aliasing, box filter as an imperfect
+anti-aliasing filter \\
+\bottomrule
+\end{tabularx}
+\end{table}

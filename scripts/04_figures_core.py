@@ -49,7 +49,7 @@ METRIC_LABELS = {
     "mse": "pixel MSE", "ssim": "SSIM", "drift": "spectral drift $D$",
     "corr_low": "corr, low band", "corr_mid": "corr, mid band", "corr_high": "corr, high band",
     "share_low": "low-band share", "share_mid": "mid-band share", "share_high": "high-band share",
-    "flicker": "flicker index", "obj": "object pos. (reference)",
+    "flicker": "flicker index", "obj": "object pos. (ref.)",
 }
 METRIC_COLORS = {"mse": COLORS["mse"], "ssim": COLORS["ssim"], "drift": COLORS["drift"],
                  "corr_low": COLORS["low"], "corr_mid": COLORS["mid"], "corr_high": COLORS["high"],
@@ -428,6 +428,7 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
     ax = axes[0]
     br = L_primary.dropna(subset=["break_step"])
     rng = np.random.default_rng(0)
+    missed = {}
     for i, m in enumerate(metric_names):
         s = br[br.metric == m]
         v = s["lead"].dropna().values
@@ -440,15 +441,18 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
             ax.scatter(i + rng.uniform(-0.2, 0.2, vg.size), vg, s=5, color=GAME_COLORS.get(g, "k"), alpha=0.7,
                        lw=0, label=g if i == 0 else None)
         miss = s["cross_step"].isna().mean() if len(s) else np.nan
-        if np.isfinite(miss) and miss > 0:
-            ax.text(i, 1.02, f"{miss:.0%}\nmissed", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
-                    fontsize=5)
+        missed[m] = miss
     ax.axhline(0, color="k", lw=0.6)
+    for i, m in enumerate(metric_names):
+        if np.isfinite(missed[m]) and missed[m] > 0:
+            ax.text(i, 0.015, f"{missed[m]:.0%}\nnever", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+                    fontsize=4.8, color="0.25", bbox=dict(fc="white", ec="none", alpha=0.8, pad=0.4))
     ax.set_xticks(range(len(metric_names)), [METRIC_LABELS[m] for m in metric_names], rotation=40, ha="right",
                   fontsize=6.5)
     ax.set_ylabel("lead time (steps before break)")
-    ax.legend(fontsize=5.5, loc="upper right", markerscale=2, framealpha=0.9)
-    ax.set_title("(a) lead time", fontsize=8, loc="left", pad=14)
+    ax.legend(fontsize=5.5, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(games), markerscale=2,
+              frameon=False, handletextpad=0.2, columnspacing=0.8)
+    ax.set_title("(a) lead time", fontsize=8, loc="left", pad=16)
 
     ax = axes[1]
     for m in metric_names:
