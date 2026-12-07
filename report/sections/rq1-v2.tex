@@ -45,7 +45,8 @@ the truth as an unrelated real frame, so pixel metrics can no longer tell ``dive
 behaves differently. Its median $u$ for $t\ge100$ is 1.48 in Breakout and 7.3 in Boxing, above chance at 99\% and 100\% of
 those steps. The generated frames are spectrally \emph{less realistic} than a typical unrelated real frame of the same game, because
 the model removes detail that real frames have. Pong is again the exception ($u=0.82$): its failures are positional, and by the shift theorem a
-displaced sprite changes only the phase of $X[k_1,k_2]$, not $|X|^2$.
+displaced sprite leaves its own power unchanged and alters only its interference with the rest of the frame, which largely
+cancels in the ring average of $P(r)$ (Eq.~\eqref{eq:spriteshift}).
 
 \paragraph{Temporal spectrum: smoothing, not flicker.}
 The temporal flicker index, the fraction of the frame's temporal energy (summed over all pixels, non-DC, causal 32-step Hann

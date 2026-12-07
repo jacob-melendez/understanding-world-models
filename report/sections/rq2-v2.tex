@@ -88,8 +88,9 @@ Lead times depend on a threshold; AUROC does not. Figure~\ref{fig:leads}c gives,
 separates post-break frames from pre-break frames (and frames of rollouts that never break). The ranking depends on the game,
 and the shift theorem explains why. In \textbf{Boxing} the failure is a fading boxer, which removes energy from the
 spectrum; drift is the best separator (AUROC 0.92, vs.\ 0.77 for MSE and 0.87 for SSIM). In \textbf{Pong} the failure is a
-paddle in the wrong place. A spatial shift $x[n_1-m_1,n_2-m_2]$ multiplies the DFT by a phase $e^{-j2\pi(k_1m_1+k_2m_2)/N}$
-and leaves $|X[k_1,k_2]|^2$, hence $P(r)$ and $D(t)$, unchanged. Drift and the high-band share are accordingly at chance in Pong (0.52 and 0.51). The phase-sensitive metrics carry the
+paddle in the wrong place. By Eq.~\eqref{eq:spriteshift}, moving one sprite leaves its own power unchanged and alters
+only its interference with the rest of the frame, which largely cancels in each ring average, so $P(r)$ and $D(t)$ barely
+change. Drift and the high-band share are accordingly at chance in Pong (0.52 and 0.51). The phase-sensitive metrics carry the
 most information (MSE 0.68, band correlations 0.62--0.64), with the temporal flicker error close behind (0.61). In \textbf{Breakout}, where the post-break frames
 are also blurred, SSIM separates best (0.95), followed by the mid-band correlation (0.87) and MSE (0.86); drift reaches 0.77. The two families are therefore
 complementary. Power-spectrum metrics detect \emph{degradation} (blur, fading) that pixel metrics confuse with ordinary

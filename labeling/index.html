@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Spectral Forensics: hand-labelling rollout breaks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#fafafa; --fg:#1d1d1f; --mut:#6e6e73; --line:#d2d2d7; --acc:#0072B2; --brk:#D55E00; --ok:#009E73; --uns:#E69F00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); background:#fff; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  .prog { color:var(--mut); }
+  button { font:inherit; padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.brk { border-color:var(--brk); color:var(--brk); } button.ok { border-color:var(--ok); color:var(--ok); }
+  button.uns { border-color:var(--uns); color:#a06f00; }
+  main { display:grid; grid-template-columns:230px 1fr; min-height:calc(100vh - 52px); }
+  #list { border-right:1px solid var(--line); overflow-y:auto; max-height:calc(100vh - 52px); background:#fff; }
+  #list .g { padding:6px 10px; font-weight:600; background:#f2f2f2; border-bottom:1px solid var(--line); position:sticky; top:0; }
+  #list .it { padding:5px 10px; cursor:pointer; display:flex; justify-content:space-between; border-bottom:1px solid #f0f0f0; }
+  #list .it.cur { background:#e8f1fb; }
+  .badge { font-size:12px; padding:0 6px; border-radius:8px; color:#fff; }
+  .b-break { background:var(--brk); } .b-no_break { background:var(--ok); } .b-unsure { background:var(--uns); } .b-none { background:#bbb; }
+  #work { padding:14px 18px; }
+  .panels { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+  .panel { text-align:center; } .panel div { color:var(--mut); margin-bottom:4px; }
+  canvas { image-rendering:pixelated; border:1px solid var(--line); background:#000; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  #slider { flex:1; min-width:300px; }
+  #tline { width:100%; height:18px; display:block; margin-top:4px; background:transparent; border:none; }
+  .tbig { font-size:20px; font-variant-numeric:tabular-nums; min-width:110px; }
+  details { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:12px; }
+  details p, details li { margin:4px 0; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:12px; background:#fff; }
+  #status { margin-top:10px; padding:8px 10px; border-radius:6px; background:#fff; border:1px solid var(--line); }
+  #auto { color:var(--mut); }
+  input[type=text] { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; width:360px; }
+</style></head>
+<body>
+<header>
+  <h1>Hand-labelling: when does the generated rollout visibly break?</h1>
+  <span class="prog" id="prog"></span>
+  <button id="exp" title="Download labeling/manual_labels.csv">Export CSV</button>
+  <label><button id="impb">Import CSV</button><input type="file" id="imp" accept=".csv" style="display:none"></label>
+</header>
+<main>
+  <nav id="list"></nav>
+  <section id="work">
+    <details open><summary><b>Instructions</b> (click to collapse)</summary>
+      <p>Each rollout shows the <b>real emulator</b> (left) and the <b>DIAMOND world model</b> (right). Both get the same actions.
+         The first frames (t &lt; ctx) are shared context and identical by construction.</p>
+      <ul>
+        <li>Scrub with the slider or the keys. Find the <b>first step t at which the generated game is clearly no longer the
+            real game</b>: an object (ball, paddle, boxer, chicken) is lost, in a clearly wrong place, frozen, or duplicated,
+            or the scene has degraded (smeared, faded, disappeared). Small shifts of a pixel or two that later recover do not count.</li>
+        <li>Press <b>Break at this t</b> (<kbd>B</kbd>) at that step. If the rollout never visibly breaks, press <b>No visible break</b> (<kbd>N</kbd>).
+            If you cannot decide, press <b>Unsure</b> (<kbd>U</kbd>). You can relabel at any time.</li>
+        <li>Keys: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> &plusmn;1 step, <kbd>Shift</kbd>+arrows &plusmn;10, <kbd>Space</kbd> play/pause,
+            <kbd>[</kbd>/<kbd>]</kbd> previous/next rollout. Labels are saved in this browser automatically.</li>
+        <li>When done (or to continue on another computer), click <b>Export CSV</b> and save it as <code>labeling/manual_labels.csv</code>.</li>
+        <li>The automatic labels stay hidden until you have labelled a rollout, so your judgement is not anchored by them.</li>
+      </ul>
+    </details>
+    <div><b id="title"></b></div>
+    <div class="panels">
+      <div class="panel"><div>real (emulator)</div><canvas id="cr" width="320" height="320"></canvas></div>
+      <div class="panel"><div>generated (DIAMOND)</div><canvas id="cg" width="320" height="320"></canvas></div>
+    </div>
+    <div class="row">
+      <span class="tbig" id="tlab">t = 0</span>
+      <button id="prev10">&laquo; 10</button><button id="prev">&lsaquo; 1</button>
+      <button id="play">&#9654; play</button>
+      <button id="next">1 &rsaquo;</button><button id="next10">10 &raquo;</button>
+      <label>speed <select id="speed"><option value="4">4 fps</option><option value="8" selected>8 fps</option><option value="15">15 fps</option><option value="30">30 fps</option></select></label>
+    </div>
+    <div class="row"><input type="range" id="slider" min="0" max="499" value="0"></div>
+    <canvas id="tline" height="18"></canvas>
+    <div class="row">
+      <button class="brk" id="bb">Break at this t (B)</button>
+      <button class="ok" id="bn">No visible break (N)</button>
+      <button class="uns" id="bu">Unsure (U)</button>
+      <button id="bc">Clear label</button>
+      <input type="text" id="note" placeholder="optional note (what broke?)">
+    </div>
+    <div id="status"></div>
+    <div id="auto"></div>
+  </section>
+</main>
+<script>
+const INDEX = [{"game": "Breakout", "seq": 0, "T": 500, "ctx": 4, "file": "frames/Breakout_seq00.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": 322, "object_break": 4}}, {"game": "Breakout", "seq": 1, "T": 500, "ctx": 4, "file": "frames/Breakout_seq01.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 6}}, {"game": "Breakout", "seq": 2, "T": 500, "ctx": 4, "file": "frames/Breakout_seq02.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 4}}, {"game": "Breakout", "seq": 3, "T": 500, "ctx": 4, "file": "frames/Breakout_seq03.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 4}}, {"game": "Breakout", "seq": 4, "T": 500, "ctx": 4, "file": "frames/Breakout_seq04.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": 312, "object_break": 5}}, {"game": "Breakout", "seq": 5, "T": 500, "ctx": 4, "file": "frames/Breakout_seq05.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": null}}, {"game": "Breakout", "seq": 6, "T": 500, "ctx": 4, "file": "frames/Breakout_seq06.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 13}}, {"game": "Breakout", "seq": 7, "T": 500, "ctx": 4, "file": "frames/Breakout_seq07.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": null}}, {"game": "Breakout", "seq": 8, "T": 500, "ctx": 4, "file": "frames/Breakout_seq08.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": 215, "object_break": 13}}, {"game": "Breakout", "seq": 9, "T": 500, "ctx": 4, "file": "frames/Breakout_seq09.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": 144, "object_break": 6}}, {"game": "Breakout", "seq": 10, "T": 500, "ctx": 4, "file": "frames/Breakout_seq10.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 13}}, {"game": "Breakout", "seq": 11, "T": 500, "ctx": 4, "file": "frames/Breakout_seq11.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 232}}, {"game": "Breakout", "seq": 12, "T": 500, "ctx": 4, "file": "frames/Breakout_seq12.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 4}}, {"game": "Breakout", "seq": 13, "T": 500, "ctx": 4, "file": "frames/Breakout_seq13.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 13}}, {"game": "Breakout", "seq": 14, "T": 500, "ctx": 4, "file": "frames/Breakout_seq14.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 13}}, {"game": "Breakout", "seq": 15, "T": 500, "ctx": 4, "file": "frames/Breakout_seq15.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 4}}, {"game": "Breakout", "seq": 16, "T": 500, "ctx": 4, "file": "frames/Breakout_seq16.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 180}}, {"game": "Breakout", "seq": 17, "T": 500, "ctx": 4, "file": "frames/Breakout_seq17.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": null}}, {"game": "Breakout", "seq": 18, "T": 500, "ctx": 4, "file": "frames/Breakout_seq18.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 13}}, {"game": "Breakout", "seq": 19, "T": 500, "ctx": 4, "file": "frames/Breakout_seq19.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 4}}, {"game": "Pong", "seq": 0, "T": 500, "ctx": 4, "file": "frames/Pong_seq00.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": 56, "object_break": 55}}, {"game": "Pong", "seq": 1, "T": 500, "ctx": 4, "file": "frames/Pong_seq01.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 24}}, {"game": "Pong", "seq": 2, "T": 500, "ctx": 4, "file": "frames/Pong_seq02.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 12}}, {"game": "Pong", "seq": 3, "T": 500, "ctx": 4, "file": "frames/Pong_seq03.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 15}}, {"game": "Pong", "seq": 4, "T": 500, "ctx": 4, "file": "frames/Pong_seq04.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 13}}, {"game": "Pong", "seq": 5, "T": 500, "ctx": 4, "file": "frames/Pong_seq05.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 11}}, {"game": "Pong", "seq": 6, "T": 500, "ctx": 4, "file": "frames/Pong_seq06.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": 102, "object_break": 13}}, {"game": "Pong", "seq": 7, "T": 500, "ctx": 4, "file": "frames/Pong_seq07.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 11}}, {"game": "Pong", "seq": 8, "T": 500, "ctx": 4, "file": "frames/Pong_seq08.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": null, "object_break": 56}}, {"game": "Pong", "seq": 9, "T": 500, "ctx": 4, "file": "frames/Pong_seq09.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {"ctrl_break": 65, "object_break": 15}}, {"game": "Freeway", "seq": 0, "T": 500, "ctx": 4, "file": "frames/Freeway_seq00.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 1, "T": 500, "ctx": 4, "file": "frames/Freeway_seq01.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 2, "T": 500, "ctx": 4, "file": "frames/Freeway_seq02.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 3, "T": 500, "ctx": 4, "file": "frames/Freeway_seq03.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 4, "T": 500, "ctx": 4, "file": "frames/Freeway_seq04.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 5, "T": 500, "ctx": 4, "file": "frames/Freeway_seq05.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 6, "T": 500, "ctx": 4, "file": "frames/Freeway_seq06.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 7, "T": 500, "ctx": 4, "file": "frames/Freeway_seq07.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 8, "T": 500, "ctx": 4, "file": "frames/Freeway_seq08.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 9, "T": 500, "ctx": 4, "file": "frames/Freeway_seq09.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 10, "T": 500, "ctx": 4, "file": "frames/Freeway_seq10.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 11, "T": 500, "ctx": 4, "file": "frames/Freeway_seq11.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 12, "T": 500, "ctx": 4, "file": "frames/Freeway_seq12.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 13, "T": 500, "ctx": 4, "file": "frames/Freeway_seq13.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 14, "T": 500, "ctx": 4, "file": "frames/Freeway_seq14.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 15, "T": 500, "ctx": 4, "file": "frames/Freeway_seq15.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 16, "T": 500, "ctx": 4, "file": "frames/Freeway_seq16.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 17, "T": 500, "ctx": 4, "file": "frames/Freeway_seq17.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 18, "T": 500, "ctx": 4, "file": "frames/Freeway_seq18.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}, {"game": "Freeway", "seq": 19, "T": 500, "ctx": 4, "file": "frames/Freeway_seq19.webp", "tile_w": 132, "tile_h": 64, "cols": 20, "rows": 25, "gap": 4, "sheet_w": 2640, "sheet_h": 1600, "auto": {}}];
+const KEY = "sf_manual_labels_v1";
+let labels = JSON.parse(localStorage.getItem(KEY) || "{}");
+let cur = 0, t = 0, timer = null;
+const img = new Image();
+const $ = id => document.getElementById(id);
+const key = r => r.game + "/" + r.seq;
+function save() { localStorage.setItem(KEY, JSON.stringify(labels)); }
+
+function renderList() {
+  const nav = $("list"); nav.innerHTML = ""; let g = null;
+  INDEX.forEach((r, i) => {
+    if (r.game !== g) { g = r.game; const h = document.createElement("div"); h.className = "g"; h.textContent = g; nav.appendChild(h); }
+    const L = labels[key(r)], st = L ? L.status : "none";
+    const d = document.createElement("div"); d.className = "it" + (i === cur ? " cur" : "");
+    const txt = st === "break" ? "t=" + L.t : st === "no_break" ? "none" : st === "unsure" ? "?" : "";
+    d.innerHTML = "<span>seq " + String(r.seq).padStart(2, "0") + "</span><span class='badge b-" + st + "'>" + txt + "</span>";
+    d.onclick = () => select(i); nav.appendChild(d);
+  });
+  const n = INDEX.filter(r => labels[key(r)]).length;
+  $("prog").textContent = n + " / " + INDEX.length + " rollouts labelled";
+}
+function select(i) {
+  stop(); cur = Math.max(0, Math.min(INDEX.length - 1, i)); const r = INDEX[cur];
+  t = labels[key(r)] && labels[key(r)].status === "break" ? labels[key(r)].t : r.ctx;
+  $("slider").max = r.T - 1; $("title").textContent = r.game + ", rollout " + r.seq + " (" + r.T + " steps)";
+  $("note").value = (labels[key(r)] || {}).note || "";
+  img.onload = draw; img.src = r.file; renderList(); updateStatus();
+  const it = document.querySelectorAll("#list .it")[cur]; if (it) it.scrollIntoView({block: "nearest"});
+}
+function draw() {
+  const r = INDEX[cur]; if (!img.complete) return;
+  const col = t % r.cols, row = Math.floor(t / r.cols), x = col * r.tile_w, y = row * r.tile_h;
+  for (const [cv, dx] of [[$("cr"), 0], [$("cg"), 64 + r.gap]]) {
+    const c = cv.getContext("2d"); c.imageSmoothingEnabled = false; c.drawImage(img, x + dx, y, 64, 64, 0, 0, cv.width, cv.height);
+  }
+  $("tlab").textContent = "t = " + t; $("slider").value = t; drawTimeline();
+}
+function drawTimeline() {
+  const r = INDEX[cur], cv = $("tline"); cv.width = cv.clientWidth; const c = cv.getContext("2d"), W = cv.width;
+  c.clearRect(0, 0, W, 18); c.fillStyle = "#e5e5ea"; c.fillRect(0, 6, W, 6);
+  c.fillStyle = "#c7c7cc"; c.fillRect(0, 6, W * r.ctx / r.T, 6);
+  const L = labels[key(r)];
+  if (L && L.status === "break") { c.fillStyle = "#D55E00"; c.fillRect(W * L.t / r.T - 1, 0, 3, 18); }
+  c.fillStyle = "#0072B2"; c.fillRect(W * t / r.T - 1, 2, 2, 14);
+}
+function setT(v) { const r = INDEX[cur]; t = Math.max(0, Math.min(r.T - 1, v)); draw(); }
+function play() { if (timer) return stop(); $("play").innerHTML = "&#10073;&#10073; pause";
+  timer = setInterval(() => { if (t >= INDEX[cur].T - 1) return stop(); setT(t + 1); }, 1000 / +$("speed").value); }
+function stop() { clearInterval(timer); timer = null; $("play").innerHTML = "&#9654; play"; }
+function label(status) {
+  const r = INDEX[cur];
+  if (status === null) delete labels[key(r)];
+  else labels[key(r)] = {status, t: status === "break" ? t : null, note: $("note").value.trim(), at: new Date().toISOString()};
+  save(); renderList(); updateStatus(); drawTimeline();
+}
+function updateStatus() {
+  const r = INDEX[cur], L = labels[key(r)];
+  $("status").innerHTML = !L ? "Not labelled yet." :
+    L.status === "break" ? "Your label: <b>break at t = " + L.t + "</b>" + (L.note ? " (" + L.note + ")" : "") :
+    L.status === "no_break" ? "Your label: <b>no visible break</b>" : "Your label: <b>unsure</b>";
+  const a = r.auto || {};
+  $("auto").innerHTML = L && Object.keys(a).length ?
+    "Automatic labels, shown for comparison now that you have labelled: controlled-object break " + (a.ctrl_break ?? "none") +
+    ", all-object break " + (a.object_break ?? "none") + "." : "";
+}
+function toCSV() {
+  const rows = [["game", "seq", "manual_break", "status", "note", "labelled_at"]];
+  INDEX.forEach(r => { const L = labels[key(r)]; if (!L) return;
+    rows.push([r.game, r.seq, L.status === "break" ? L.t : "", L.status, '"' + (L.note || "").replace(/"/g, '""') + '"', L.at]); });
+  return rows.map(x => x.join(",")).join("\n") + "\n";
+}
+$("exp").onclick = () => { const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([toCSV()], {type: "text/csv"})); a.download = "manual_labels.csv"; a.click(); };
+$("impb").onclick = () => $("imp").click();
+$("imp").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => {
+  const lines = txt.trim().split(/\r?\n/).slice(1); let n = 0;
+  for (const ln of lines) { const m = ln.match(/^([^,]*),([^,]*),([^,]*),([^,]*),("(?:[^"]|"")*"|[^,]*),?(.*)$/); if (!m) continue;
+    const note = m[5].startsWith('"') ? m[5].slice(1, -1).replace(/""/g, '"') : m[5];
+    labels[m[1] + "/" + (+m[2])] = {status: m[4], t: m[3] === "" ? null : +m[3], note, at: m[6] || new Date().toISOString()}; n++; }
+  save(); select(cur); alert("Imported " + n + " labels."); }); };
+$("slider").oninput = e => setT(+e.target.value);
+$("prev").onclick = () => setT(t - 1); $("next").onclick = () => setT(t + 1);
+$("prev10").onclick = () => setT(t - 10); $("next10").onclick = () => setT(t + 10);
+$("play").onclick = play; $("speed").onchange = () => { if (timer) { stop(); play(); } };
+$("bb").onclick = () => label("break"); $("bn").onclick = () => label("no_break"); $("bu").onclick = () => label("unsure");
+$("bc").onclick = () => label(null);
+$("note").onchange = () => { const L = labels[key(INDEX[cur])]; if (L) { L.note = $("note").value.trim(); save(); updateStatus(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.target.type === "text") return;
+  const s = e.shiftKey ? 10 : 1;
+  if (e.key === "ArrowLeft") { setT(t - s); e.preventDefault(); }
+  else if (e.key === "ArrowRight") { setT(t + s); e.preventDefault(); }
+  else if (e.key === " ") { play(); e.preventDefault(); }
+  else if (e.key === "b" || e.key === "B") label("break");
+  else if (e.key === "n" || e.key === "N") label("no_break");
+  else if (e.key === "u" || e.key === "U") label("unsure");
+  else if (e.key === "]") select(cur + 1); else if (e.key === "[") select(cur - 1);
+});
+window.addEventListener("resize", drawTimeline);
+if (INDEX.length) select(0); else $("title").textContent = "No rollouts found.";
+</script>
+</body></html>

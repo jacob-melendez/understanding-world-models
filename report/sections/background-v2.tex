@@ -1,43 +1,80 @@
 % owner: integrator
 \section{Background}
 \label{sec:background}
+
 \paragraph{Frames as sampled 2D signals.}
-A frame is a 2D signal $x[n_1,n_2]$ obtained by sampling a continuous scene on a $64\times 64$ grid and quantising it to
+A frame is a 2D signal $x[n_y,n_x]$ obtained by sampling a continuous scene on a $64\times 64$ grid and quantising it to
 8 bits per channel. We work with the luminance $Y = 0.299R + 0.587G + 0.114B \in [0,1]$. Its 2D DFT is
 \begin{equation}
-  X[k_1,k_2] = \sum_{n_1=0}^{N-1}\sum_{n_2=0}^{N-1} x[n_1,n_2]\, e^{-j2\pi (k_1 n_1 + k_2 n_2)/N}, \qquad N = 64 .
+  X[k_y,k_x] = \sum_{n_y=0}^{N-1}\sum_{n_x=0}^{N-1} x[n_y,n_x]\, e^{-j2\pi (k_y n_y + k_x n_x)/N}, \qquad N = 64 .
+  \label{eq:dft}
 \end{equation}
-The highest representable spatial frequency is the Nyquist frequency of $N/2 = 32$ cycles per frame width.
-Two steps of the acquisition chain matter for what follows. First, the emulator's $210\times160$ screen is reduced to
-$64\times64$ by averaging over pixel areas (\texttt{INTER\_AREA}). This is decimation preceded by a box low-pass filter, which
-suppresses (but does not remove) content above the new Nyquist frequency before it can alias. Second, quantisation to
-$B=8$ bits adds an error that is well modelled as uniform on $[-\Delta/2,\Delta/2]$ for a step size
-$\Delta = 1/(2^B-1) = 1/255$, so it has variance $\Delta^2/12$ per channel. For luminance, the variance is
-$(0.299^2+0.587^2+0.114^2)\,\Delta^2/12 \approx 5.7\times10^{-7}$. Because this error is white, it adds a flat floor of that
-height to the power spectrum. A spectral measurement is meaningful only where the signal power stays well above this floor.
+\textbf{Notation.} Throughout, $N=64$ is the DFT length and $\mathbf k=(k_y,k_x)$ is a frequency bin in cycles per frame.
+Because $X$ is periodic in each index with period $N$, indices $k\ge N/2$ are read as the negative frequencies $k-N$, so
+$k_y,k_x\in\{-32,\dots,31\}$. Then $|\mathbf k|=\sqrt{k_y^2+k_x^2}$ is the radial frequency and $r=\operatorname{round}|\mathbf k|$
+is the integer ring index. The highest frequency representable on each axis is the Nyquist frequency, half a cycle per pixel,
+i.e.\ $|k|=32$ cycles per frame. We reserve $f_s$ for \emph{temporal} sampling rates.
+
+\paragraph{The acquisition chain: decimation and quantisation.}
+Two steps that produce the frames matter for what follows.
+\emph{Decimation.} The emulator's $210\times160$ screen is reduced to $64\times64$ by averaging over pixel areas
+(\texttt{INTER\_AREA}), i.e.\ a box low-pass filter followed by downsampling. Each output pixel averages a footprint of
+$L$ native pixels ($L=210/64\approx3.3$ vertically and $160/64=2.5$ horizontally). Modelled as a box
+$h(x)=\tfrac1L\mathbf 1[0\le x<L]$, its frequency response is $H(f)=\mathrm{sinc}(fL)\,e^{-j\pi fL}$, with
+$\mathrm{sinc}(u)=\sin(\pi u)/(\pi u)$ and $f$ in cycles per native pixel. A component at $r$ cycles per output frame has
+$f=r/(64L)$, so on both axes $|H|=|\mathrm{sinc}(r/64)|$ whatever $L$ is. At the new Nyquist frequency $r=32$ the box still passes
+$2/\pi\approx0.64$ of the amplitude, and its first zero comes only at the new sampling rate, $r=64$. Sampling then folds a native
+component at $r$ cycles per frame to
+\begin{equation}
+  r_{\text{alias}}=\bigl|\,r-64\,\operatorname{round}(r/64)\bigr| ,
+\end{equation}
+so native detail at $r=48$ passes with $|\mathrm{sinc}(0.75)|=0.30$ and lands at $r=16$, the lower edge of our high band. The box
+is therefore an imperfect anti-aliasing filter. The same resize produced DIAMOND's training data, so this aliased content is part
+of the statistics the model is meant to reproduce, not an artefact of our measurement.
+\emph{Quantisation.} Rounding to $B=8$ bits with step $\Delta=1/(2^B-1)=1/255$ adds an error $e$ that we model as uniform on
+$[-\Delta/2,\Delta/2]$, so $E[e]=0$ and $E[e^2]=\frac1\Delta\int_{-\Delta/2}^{\Delta/2}e^2\,de=\Delta^2/12$. If the error is
+uncorrelated with the signal and from pixel to pixel, its autocorrelation is $\sigma_e^2\,\delta[m_y,m_x]$ and its PSD is flat
+(white). For luminance, $\sigma_e^2=(0.299^2+0.587^2+0.114^2)\,\Delta^2/12\approx5.7\times10^{-7}$ ($-62$\,dB); every extra bit
+would lower it by $20\log_{10}2\approx6$\,dB. On Atari frames this model is pessimistic: flat regions of a palette colour are
+reproduced exactly, so the error is non-zero mainly at the blended edges the resize creates. Section~\ref{sec:rq1} checks that
+the measured spectra stay far above this floor.
 
 \paragraph{Power spectrum and the shift theorem.}
-By the shift theorem, a circular translation $x[n_1-m_1, n_2-m_2]$ multiplies $X$ by the linear phase
-$e^{-j2\pi(k_1 m_1 + k_2 m_2)/N}$ and leaves $|X|^2$ unchanged. A power spectrum therefore measures \emph{what} structure an
-image contains, at which scales, but not \emph{where} it is. This makes it a natural complement to pixel metrics. An object drawn
-correctly but displaced by a few pixels costs a large MSE but almost nothing spectrally, whereas a blurred or noisy frame changes
-its spectrum even when the layout is right. Natural and game images have power concentrated at low frequencies, so we
-summarise the 2D spectrum by its \emph{radial average} $P(r)$ over annuli of radius $r = \sqrt{k_1^2+k_2^2}$.
+By the shift theorem, a circular translation $x[n_y-m_y, n_x-m_x]$ multiplies $X[\mathbf k]$ by the linear phase
+$e^{-j2\pi(k_y m_y + k_x m_x)/N}$ and leaves $|X[\mathbf k]|^2$ unchanged. A power spectrum therefore measures \emph{what} structure
+an image contains, at which scales, but not \emph{where} it is. In a game, however, usually only one sprite is misplaced while
+the rest of the frame is right. Write the real frame as $x=b+s$ (the rest of the frame plus the sprite) and a generated frame with
+the sprite moved by $\mathbf m$ as $\hat x=b+s[n_y-m_y,n_x-m_x]$. Linearity and the shift theorem give
+\begin{equation}
+  |\hat X[\mathbf k]|^2-|X[\mathbf k]|^2 = 2\,\mathrm{Re}\bigl\{B^*[\mathbf k]\,S[\mathbf k]\,\bigl(e^{-j2\pi(k_ym_y+k_xm_x)/N}-1\bigr)\bigr\}.
+  \label{eq:spriteshift}
+\end{equation}
+The sprite's own power $|S[\mathbf k]|^2$ is unchanged; only its interference with the rest of the frame changes. Where $B$ and
+$S$ overlap, this cross term oscillates in $\mathbf k$ at a rate set by the distance between the sprite and the rest of the
+scene, so it largely cancels when the power spectrum is averaged over a ring. Moving a sprite therefore changes the ring-averaged
+spectrum only slightly, while it costs a large MSE. A blurred, faded or noisy frame, by contrast, changes its spectrum even when the
+layout is right. Natural and game images have most of their power at low frequencies, so we summarise the 2D spectrum by its
+\emph{radial average} $P(r)$, the mean power over the ring of integer radius $r$.
 
 \paragraph{Windowing and leakage.}
 The DFT implicitly treats the frame as periodic. The mismatch between opposite edges acts like a sharp discontinuity and leaks power
-into high frequencies. As in power spectral density estimation, we multiply by a separable Hann window before the DFT, trading a
-slightly wider main lobe for much lower sidelobes, and we normalise by the window energy.
+into high frequencies. As in PSD estimation, we multiply by a separable Hann window before the DFT and normalise by the window
+energy. This trades a main lobe twice as wide ($\pm2$ bins null to null instead of $\pm1$) for side lobes that start at
+$-31.5$\,dB instead of $-13$\,dB and decay as $1/k^3$ instead of $1/k$ (derived in Section~\ref{sec:toolkit}).
 
 \paragraph{Filtering and the convolution theorem.}
-Convolution in space is multiplication in frequency. A blur is a low-pass filter whose effect on $P(r)$ is multiplication by
-$|H(r)|^2$. Conversely, a filter whose frequency response is real, non-negative and radially symmetric is \emph{zero-phase}: it reshapes the
-spectrum without moving content. RQ3 relies on this.
+Convolution in space is multiplication in frequency: if $y=h*x$ then $Y[\mathbf k]=H[\mathbf k]X[\mathbf k]$ (circular
+convolution for the DFT). A blur is a low-pass filter, and it multiplies the power spectrum by the \emph{power gain}
+$|H|^2$. A cascade of $t$ identical filters has frequency response $H^t$ and power gain $|H|^{2t}$. A filter whose frequency
+response is real and non-negative is \emph{zero-phase}: it changes the amplitude of each frequency but, by the shift theorem
+(a linear phase would be a translation), moves no content. RQ3 relies on this.
 
 \paragraph{Sampling in time.}
-A rollout is also sampled in time, one agent step every four emulator frames. Motion faster than half the agent's frame rate
-aliases. In our extension, a rotating wheel with $N$ spokes (here $N$ is the spoke count, not the DFT size) looks the same after
-every $1/N$ of a turn, so its fundamental frequency is $N f_r$. Sampling at $f_s$ makes the normalised frequency
-$\nu = N f_r/f_s$ indistinguishable from $\nu_{\text{alias}} = \nu - \operatorname{round}(\nu)$: once $\nu>1/2$ the wheel
-appears to turn backwards, and at $\nu=1$ it appears to stand still.
-A temporal box filter (motion blur) is an imperfect anti-aliasing filter, with the response $|\mathrm{sinc}(f\tau)|$.
+A rollout is also sampled in time, one agent step every four emulator frames. Ideal sampling at rate $f_s$ replicates the
+spectrum of the continuous-time signal at every multiple of $f_s$~\citep{oppenheim1997signals}, so content above $f_s/2$
+aliases. In our extension, a wheel with $L$ identical spokes turning at $f_r$ revolutions per second looks the same after every
+$1/L$ of a turn, so its fundamental frequency is $L f_r$. Sampling at $f_s$ makes the normalised frequency $\nu = L f_r/f_s$
+indistinguishable from $\nu_{\text{alias}} = \nu - \lfloor\nu+\tfrac12\rfloor$: once $\nu>1/2$ the wheel appears to turn backwards,
+and at $\nu=1$ it appears to stand still. A camera shutter averages over the exposure time $\tau$, a temporal box filter whose
+frequency response $\mathrm{sinc}(f\tau)$ (times a linear phase) makes it an imperfect anti-aliasing filter
+(Section~\ref{sec:extension}).

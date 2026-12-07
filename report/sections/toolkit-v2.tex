@@ -20,11 +20,26 @@ $\sum_kS[k]=N^2\sum_nw^2(Y-\bar Y)^2/\sum_nw^2$, a $w^2$-weighted variance; with
 exactly $N^2\operatorname{var}(Y)$ (verified to a relative error of $1.6\times10^{-16}$). For white noise of
 variance $\sigma^2$ the expected $S$ is $\sigma^2$ in every bin for either window, so windowed and unwindowed
 spectra are directly comparable.
-\emph{Why window?} A finite frame is the product of an infinite scene with a rectangle, so its DFT is convolved
-with a Dirichlet kernel whose side lobes decay only as $1/k$ in amplitude; energy at a frequency that does not
-fall on a DFT bin leaks into every bin. The Hann window's side lobes decay as $1/k^3$. For an off-bin tone at
-$k=8.5$, the fraction of energy more than three bins away from the tone is $6.6\%$ without a window and
-$3.8\times10^{-4}$ with Hann (Fig.~\ref{fig:validation}f), at the cost of doubling the main-lobe width (to $\pm2$ bins null to null).
+\emph{Why window?} A finite frame is the product of an infinite scene with a length-$N$ window $w[n]$ (shown in 1D for
+clarity). By the multiplication property of the DTFT, the windowed signal's DTFT is the periodic convolution
+\begin{equation}
+  X_w(e^{j\omega})=\frac1{2\pi}\int_{-\pi}^{\pi}X(e^{j\theta})\,W(e^{j(\omega-\theta)})\,d\theta ,
+\end{equation}
+and the DFT samples this DTFT at $\omega_k=2\pi k/N$. For the rectangular window, $W$ is the Dirichlet kernel
+\begin{equation}
+  W_R(e^{j\omega})=e^{-j\omega(N-1)/2}\,\frac{\sin(N\omega/2)}{\sin(\omega/2)} ,
+\end{equation}
+whose main lobe has nulls at $\pm2\pi/N$ ($\pm1$ bin), whose first side lobe is $13$\,dB below the peak, and whose side lobes
+decay only as $1/k$. A tone exactly on a bin is sampled at the zeros of $W_R$ and shows no leakage. A tone between bins is sampled
+on the side lobes and leaks into every bin. The periodic Hann window is $h[n]=\tfrac12-\tfrac14e^{j2\pi n/N}-\tfrac14e^{-j2\pi n/N}$,
+so by the modulation property
+\begin{equation}
+  W_H(e^{j\omega})=\tfrac12W_R(e^{j\omega})-\tfrac14W_R\bigl(e^{j(\omega-2\pi/N)}\bigr)-\tfrac14W_R\bigl(e^{j(\omega+2\pi/N)}\bigr).
+  \label{eq:hann}
+\end{equation}
+The three shifted kernels cancel each other's side lobes (first side lobe at $-31.5$\,dB, decaying as $1/k^3$), but the main lobe
+now spans $\pm2$ bins null to null, twice the rectangular width. For an off-bin tone at $k=8.5$, the fraction of energy more than
+three bins away is $6.6\%$ without a window and $3.8\times10^{-4}$ with Hann (Fig.~\ref{fig:validation}f).
 (Removing the frame mean \emph{before} windowing leaves a small residual DC term shaped like the window's
 transform, visible at $r=1$ in Fig.~\ref{fig:validation}f; it is negligible next to the low-band power of real
 frames.)
@@ -33,7 +48,7 @@ frames.)
 After \texttt{fftshift} the bins run over $k\in\{-32,\dots,31\}$ with DC at index $(32,32)$. We assign each bin
 the integer radius $r=\operatorname{round}\sqrt{k_x^2+k_y^2}$ (cycles per 64 pixels) and average $S$ over each
 ring, giving $P(r)$ for $r=0,\dots,32$. The sampling rate is one sample per pixel, so the highest representable
-frequency on each axis is $f_s/2=\tfrac12$ cycle/pixel, i.e.\ $r=32$ (Nyquist); corner bins with $r>32$ are only
+frequency on each axis is half a cycle per pixel, i.e.\ $r=32$ (Nyquist); corner bins with $r>32$ are only
 reached diagonally and are dropped. DC ($r=0$) is kept in the array but excluded from every metric. We use three
 half-open bands $\mathcal B_\text{low}=[1,6)$, $\mathcal B_\text{mid}=[6,16)$ and
 $\mathcal B_\text{high}=[16,33)$, the last including Nyquist. The band share is
@@ -47,7 +62,14 @@ Without a window the invariance is exact (largest relative change of $P(r)$ unde
 $3.9\times10^{-16}$). The Hann window breaks it, because it weights the centre of the frame more than the edges:
 for a single $1/f^2$ image the same shift changes individual $P(r)$ bins by up to $69\%$ and gives a drift of
 $D=0.25\pm0.05$ (mean $\pm$ s.d.\ over 200 images), comparable to the $D=0.34\pm0.10$ between two independent
-realisations of the same process. Single-frame drift therefore has a noise floor of a few tenths, and we
+realisations of the same process. This is a property of the periodogram itself. For a Gaussian random field, each
+$|X[\mathbf k]|^2$ is approximately exponentially distributed with mean equal to the PSD, so its standard deviation equals its
+mean however large $N$ is: the raw periodogram is not a consistent estimator. Radial averaging reduces the variance. Ring $r$
+contains about $2\pi r$ bins, but only half of them are independent because $X[-\mathbf k]=X^*[\mathbf k]$ for a real image, so
+the relative standard deviation of $P(r)$ is about $1/\sqrt{\pi r}$: about $0.5$ at $r=1$ and $0.1$ at $r=32$ (somewhat more
+with the window, which correlates neighbouring bins). Averaged over the 32 rings this gives an expected absolute log difference
+of a few tenths between two independent frames, as measured. Averaging spectra over frames or rollouts, as in Bartlett's method,
+reduces it further. Single-frame drift therefore has a noise floor of a few tenths, and we
 interpret it through baselines and averages rather than absolute values.
 Two further caveats follow from the definitions: the periodic Hann window is zero on the first row and column and
 small near the borders, so changes confined to the frame edges (score bars, walls) are strongly attenuated in $P(r)$;
@@ -66,7 +88,24 @@ the unwindowed DFTs of both luminance frames, inverts (the mask depends only on 
 and the result is real), and takes the Pearson correlation over pixels. Unlike $P(r)$, $\rho_b$ is phase-sensitive:
 a one-pixel diagonal shift of $1/f^2$ noise leaves $\rho_\text{low}>0.8$ but drops $\rho_\text{high}$ below $0.3$
 (unit test), so it tells us at which scales the structure has decorrelated. For a pure tone at frequency $k$ a
-shift by $d$ gives exactly $\rho=\cos(2\pi kd/N)$. We also record pixel MSE and SSIM~\cite{wang2004ssim}.
+shift by $d$ gives exactly $\rho=\cos(2\pi kd/N)$. Both statements follow from Parseval's relation. The band-pass images have
+zero mean (DC is excluded), so the Pearson correlation is a normalised inner product, and the generalised Parseval relation
+$\sum_n x[n]y^*[n]=\frac1{N^2}\sum_{\mathbf k}X[\mathbf k]Y^*[\mathbf k]$ moves it to the frequency domain:
+\begin{equation}
+  \rho_b=\frac{\sum_{\mathbf k\in\mathcal B_b}|X_g[\mathbf k]|\,|X_r[\mathbf k]|\cos\bigl(\angle X_g[\mathbf k]-\angle X_r[\mathbf k]\bigr)}
+  {\sqrt{\sum_{\mathbf k\in\mathcal B_b}|X_g[\mathbf k]|^2\;\sum_{\mathbf k\in\mathcal B_b}|X_r[\mathbf k]|^2}} .
+  \label{eq:rhophase}
+\end{equation}
+So $\rho_b$ is a power-weighted mean of the cosine of the phase error within band $b$, whereas $P(r)$ keeps only $|X|$. If the
+generated frame is the real one circularly shifted by $\mathbf d$, the shift theorem gives a phase error of
+$2\pi\,\mathbf k\cdot\mathbf d/N$ and
+\begin{equation}
+  \rho_b(\mathbf d)=\frac{\sum_{\mathbf k\in\mathcal B_b}|X_r[\mathbf k]|^2\cos(2\pi\,\mathbf k\cdot\mathbf d/N)}{\sum_{\mathbf k\in\mathcal B_b}|X_r[\mathbf k]|^2} .
+  \label{eq:rhoshift}
+\end{equation}
+The higher the band, the smaller the misplacement that decorrelates it. For a one-pixel shift of $1/f^2$ noise along one axis,
+Eq.~\eqref{eq:rhoshift} predicts $\rho_\text{low},\rho_\text{mid},\rho_\text{high}=0.983, 0.774, 0.104$, and the code measures
+$0.982, 0.772, 0.100$. We also record pixel MSE and SSIM~\cite{wang2004ssim}.
 
 \paragraph{Temporal flicker index.}
 Time is sampled at one agent step ($f_s=1$ step$^{-1}$, four emulator frames). For each $t\ge31$ we take the
@@ -83,8 +122,8 @@ The toolkit implements the proposal's rule, described here. Section~\ref{sec:rq2
 break label, because on DIAMOND rollouts the early baseline is already contaminated and the SSIM break never fires; this
 rule is kept there as a robustness check. For a metric $x$ with degradation direction $s\in\{+1,-1\}$ (e.g.\ $+1$ for MSE and $D$, $-1$ for SSIM and
 $\rho_b$), we pool all sequences of a game over steps $5\le t\le25$ to obtain a baseline mean $\mu$ and standard
-deviation $\sigma$. The metric \emph{crosses} at the first $t\ge4$ for which $s\,(x[t]-\mu)>k\sigma$ holds for
-$5$ consecutive steps ($k=3$); NaNs break a run. A rollout \emph{breaks} at the first $t\ge4$ at which SSIM stays
+deviation $\sigma$. The metric \emph{crosses} at the first $t\ge4$ for which $s\,(x[t]-\mu)>3\sigma$ holds for
+$5$ consecutive steps (the multiplier is varied over 2, 3 and 4 in Section~\ref{sec:rq2}); NaNs break a run. A rollout \emph{breaks} at the first $t\ge4$ at which SSIM stays
 below $0.5$ for 10 consecutive steps (or at a manual label). The lead time is break step minus crossing step, so a
 positive lead means the metric warned first. The flicker index is undefined before $t=31$, so its baseline uses
 the 21 steps starting at its first defined step ($31\le t\le51$), and its crossings are searched from $t=31$.
@@ -92,11 +131,19 @@ the 21 steps starting at its first defined step ($31\le t\le51$), and its crossi
 \paragraph{Validation on images with known spectra.}
 Figure~\ref{fig:validation} and the unit tests check each estimator against theory. (i)~An on-bin sinusoid at
 $(k_x,k_y)=(5,3)$ peaks at $r=\operatorname{round}(\sqrt{34})=6$, with $61\%$ of its energy in that ring and all
-of it within $r=6\pm2$ (the Hann main lobe touches only the $3\times3$ neighbouring DFT bins). (ii)~Gaussian random
+of it within $r=6\pm2$. This follows from Eq.~\eqref{eq:hann}: on the DFT grid an on-bin tone has relative amplitude $\tfrac12$
+at its own bin and $\tfrac14$ at each neighbour along each axis, so its separable $3\times3$ power pattern has weights $16{:}4{:}1$
+(centre : edge : corner, total 36). The bins $(5,3)$, $(5,4)$, $(4,4)$ and $(6,2)$ fall in ring $r=6$ and carry
+$(16+4+1+1)/36=61\%$ of the energy, as measured. (ii)~Gaussian random
 fields with $P\propto r^{-\alpha}$ give fitted log--log slopes over $2\le r\le24$ (200 images each) of
 $-0.99$, $-2.02$, $-3.08$ for $\alpha=1,2,3$ with the Hann window ($-0.99$, $-1.96$, $-2.95$ without),
-within the $\pm0.2$ tolerance. (iii)~By the convolution theorem a Gaussian blur of width $\sigma$ multiplies the
-spectrum by $|H|^2=e^{-(2\pi\sigma r/N)^2}$; on white noise the measured ratio matches this to within
+within the $\pm0.2$ tolerance. (iii)~A Gaussian kernel $g(x)\propto e^{-x^2/2\sigma^2}$ has frequency response $H(\omega)=e^{-\sigma^2\omega^2/2}$, which is
+real and even, hence zero-phase; the 2D kernel is separable. With $\omega=2\pi k/N$ on each axis, the convolution theorem
+predicts that blurring multiplies the power spectrum by the \emph{power gain} $|H|^2=e^{-(2\pi\sigma r/N)^2}$. The measured ratio
+$P_\text{blur}/P_\text{white}$ estimates $|H|^2$, not $H$. Our test applies the blur as exactly this multiplication in the DFT
+domain, so it checks the estimator: without a window the residual comes only from $|\mathbf k|$ varying within each integer ring,
+and with a window the expected periodogram is $|H|^2P$ convolved with $|W_H|^2$, whose $\pm2$-bin main lobe smooths the steep fall
+of $|H|^2$. On white noise the measured ratio matches $|H|^2$ to within
 $0.016$ ($\sigma=0.7$) and $0.045$ ($\sigma=1.5$) in absolute log units without a window ($0.032$ and $0.088$ with Hann) wherever $|H|^2>10^{-3}$, and per
 DFT bin to $10^{-6}$ relative. (iv)~Weak period-2 and period-4 patterns (amplitude $0.03$) added to $1/f^2$
 noise, mimicking the grid artefacts of transposed-convolution upsampling~\cite{durall2020watch}, are found by
@@ -108,8 +155,8 @@ weak pairs per map on average at $z=4$).
   \centering
   \includegraphics[width=\linewidth]{../figures/fig0_validation.pdf}
   \caption{Toolkit validation. (a--c) Test images. (d) Measured $P(r)$ of power-law noise (dots, Hann window,
-  mean of 200 images) against $r^{-\alpha}$ (grey). (e) Measured blur transfer $P_\text{blur}/P_\text{white}$
-  against $e^{-(2\pi\sigma r/N)^2}$. (f) Leakage of an off-bin tone ($k=8.5$, dashed) without a window and with
+  mean of 200 images) against $r^{-\alpha}$ (grey). (e) Measured blur power gain $P_\text{blur}/P_\text{white}$
+  against $|H(r)|^2=e^{-(2\pi\sigma r/N)^2}$. (f) Leakage of an off-bin tone ($k=8.5$, dashed) without a window and with
   the Hann window. Shading marks the low/mid/high bands; $r=32$ is Nyquist.}
   \label{fig:validation}
 \end{figure}
