@@ -496,6 +496,11 @@
           "n_same_broken_status": 10,
           "n": 10
         }
+      },
+      "filter_one_pass_on_real": {
+        "n_frames": 992,
+        "frac_below_chance": 0.4959677419354839,
+        "ssim_mean": 0.8840455667270188
       }
     },
     "Pong": {
@@ -985,6 +990,11 @@
           "n_same_broken_status": 4,
           "n": 10
         }
+      },
+      "filter_one_pass_on_real": {
+        "n_frames": 992,
+        "frac_below_chance": 0.5473790322580645,
+        "ssim_mean": 0.9329574786295579
       }
     },
     "Boxing": {
@@ -1476,6 +1486,11 @@
           "n_same_broken_status": 8,
           "n": 10
         }
+      },
+      "filter_one_pass_on_real": {
+        "n_frames": 992,
+        "frac_below_chance": 0.23387096774193547,
+        "ssim_mean": 0.8830026416408397
       }
     }
   }

@@ -26,10 +26,12 @@ driven by the sharp image's $P(r)$ cuts the log-spectral error by more than 50\%
 fed back as conditioning.
 
 \paragraph{Setup.} $P_{\mathrm{ref}}$ is the mean radial power over all frames of five \emph{separate} real episodes
-(seeds 2000--2004), so the reference never sees a test sequence. The test set for each of Breakout, Pong and Boxing is 10
+(seeds 2000--2004), so the reference never sees a test episode (a few frames, e.g.\ the deterministic start screen, are
+identical across episodes, which is negligible for a mean over 2500 frames). The test set for each of Breakout, Pong and Boxing is 10
 sequences (seeds 1000--1009, $T=500$) of real frames and actions. Each is rolled out twice from the same four real context
 frames with the same torch seed: without the hook (\texttt{none}) and with it (\texttt{spectral}). Each condition took
-5--7\,min on 4 CPU cores; re-running Breakout and Pong reproduced the earlier per-step metrics files byte for byte. We
+5--7.2\,min on 4 CPU cores; re-running Breakout and Pong (this session) reproduced the previously committed per-step metrics,
+break and gain files byte for byte. We
 measure the horizon with the report's labels (Sec.~\ref{sec:objbreaks}), applied to the cached rollouts by
 \texttt{scripts/06b\_correction\_breaks.py}: the \textbf{controlled-object break} \texttt{ctrl\_break} (primary; Breakout
 paddle, Pong agent paddle, Boxing white boxer; $d=4$\,px, 10 persistent steps, also $d=3,6,8$), the all-object
@@ -111,14 +113,14 @@ Source: \texttt{results/correction\_breaks\_summary.json}.}
 
 \paragraph{Results: fidelity and manipulation check (Fig.~\ref{fig:rq3}).}
 \begin{itemize}
-  \item \textbf{Every pixel-level outcome got worse, in all 30 pairs.} Mean SSIM over $t\ge4$ fell from 0.957 to 0.813
+  \item \textbf{Mean SSIM and MSE got worse in all 30 pairs.} Mean SSIM over $t\ge4$ fell from 0.957 to 0.813
   (Breakout), 0.951 to 0.739 (Pong) and 0.846 to 0.228 (Boxing); mean MSE rose from $1.83\times10^{-3}$ to
   $3.64\times10^{-3}$, $0.60\times10^{-3}$ to $2.89\times10^{-3}$ and $4.71\times10^{-3}$ to $9.13\times10^{-2}$ (10/10
   sequences worse in each game, $p=0.002$).
   \item \textbf{The filter does hit its spectral target, most clearly in Boxing.} Unfiltered Boxing rollouts lose almost
   all structure as the boxers fade (mean drift 3.13); the filter holds drift at 0.33 (10/10 lower, $p=0.002$), close to the
   floor $\overline{D}(P_{\mathrm{ref}},P_{\mathrm{real}})=0.24$, yet the frames it produces are colour noise
-  (Fig.~\ref{fig:rq3-boxing}). The mean Boxing gain is 1.21, 1.23 and 1.17 in the low, mid and high bands. In Breakout drift
+  (Fig.~\ref{fig:rq3-boxing}). The mean Boxing gain, averaged over the radial bins of each band, is 1.21, 1.23 and 1.17 (low, mid, high). In Breakout drift
   fell slightly (0.366$\to$0.290, 8/10, $p=0.32$) but rose over $t\in[4,30]$ (0.089$\to$0.492, $p=0.002$). In Pong it doubled
   (0.550$\to$1.068, $p=0.002$): the generated frames lack high-band power, the high band was boosted by $1.47\times$ on
   average, and 23\% of high-band gains hit the $2\times$ ceiling.
@@ -127,9 +129,12 @@ Source: \texttt{results/correction\_breaks\_summary.json}.}
 \paragraph{Controls.}
 \begin{itemize}
   \item \textbf{One pass on real frames} already costs SSIM: mean 0.884 (Breakout), 0.933 (Pong) and 0.878 (Boxing). This
-  is Gibbs-like ringing from a ring-wise gain applied to hard sprite edges and flat backgrounds. On Breakout one pass alone
-  falls below the chance threshold (0.908), so \texttt{auto\_break\_chance} at $t=4$ there partly measures the filter's own
-  ringing; this is why the object-tracking label, which ignores pixel similarity, is the fair horizon.
+  is Gibbs-like ringing from a ring-wise gain applied to hard sprite edges and flat backgrounds. One pass alone pushes
+  50\% of real Breakout frames and 55\% of real Pong frames (23\% in Boxing) below their game's chance SSIM
+  (\texttt{filter\_one\_pass\_on\_real} in \texttt{correction\_breaks\_summary.json}), so the early
+  filtered \texttt{auto\_break\_chance} breaks ($t=4$ in Breakout, median 6 in Pong) largely measure the filter's own ringing.
+  The object-tracking label does not use pixel similarity and is the fairer horizon, although the colour-based tracker can
+  still be affected by the filter's colour shifts.
   \item \textbf{Perfect world model}: the next frame is the previous one plus the \emph{true} change, with the filter in the
   loop (without the filter this reproduces the real video exactly). It still breaks at SSIM\,$<0.5$ after a median of 34
   steps on Breakout (9/10) and 44.5 on Boxing (10/10; mean SSIM 0.38); Pong survives (8/10 censored). Clipping at 0
@@ -137,12 +142,14 @@ Source: \texttt{results/correction\_breaks\_summary.json}.}
   feedback loop. Under the filter DIAMOND stays above SSIM\,0.5 on Breakout and Pong (its denoiser pulls frames back toward
   the training distribution), but not on Boxing, where the filtered rollouts run away like the perfect-model control.
   \item \textbf{Consistency}: the unfiltered labels agree in broken/unbroken status with the main rollouts of
-  Sec.~\ref{sec:objbreaks} (same seeds) for all 10 Breakout and Boxing sequences under \texttt{ctrl\_break}, and for 4/10
-  Pong sequences, whose controlled-object breaks are rare and late and depend on sampler noise.
+  Sec.~\ref{sec:objbreaks} (same environment seeds, but a different rollout batch and sampler noise) for all 10 Breakout and
+  Boxing sequences under \texttt{ctrl\_break}. In Pong only 4/10 agree (all unbroken in both): the 3 broken sequences here and
+  the 3 broken there are disjoint, so Pong's controlled-object breaks depend on sampler noise.
 \end{itemize}
 
 \paragraph{Interpretation.} RQ3's answer is negative on all three games and all labels: the spectral correction did not
-extend the horizon of the object the agent controls, and it shortened every pixel-level horizon. Even Boxing, whose failure
+extend the horizon of the object the agent controls, and it shortened the chance-level SSIM horizon in 29 of 30 pairs
+(and, in Boxing, pushed every rollout through the SSIM\,$<0.5$ break). Even Boxing, whose failure
 is the most spectral (fading lowers $P(r)$ at all $r$), gets no benefit: restoring the \emph{amount} of energy at each
 radius does not restore \emph{where} it sits. We see three reasons.
 \begin{enumerate}

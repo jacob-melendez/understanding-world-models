@@ -269,6 +269,23 @@ def _clean(o):
     return o
 
 
+def filter_pass_below_chance(game: str, T: int, n_seq: int, chance: float, every: int = 5) -> dict | None:
+    """One filter pass on real test frames (t >= 4, every `every`-th frame), P_ref from the reference cache, uint8
+    re-quantised: the fraction of frames whose luma SSIM to the original is already below the chance threshold. This is
+    how much of an early auto_break_chance in the spectral condition the filter's own ringing can explain."""
+    from spectral_forensics.correction import _radial_power, apply_radial_gain, radial_gain
+
+    p = cache_paths(game, T, n_seq)
+    if not p["ref"].exists():
+        return None
+    real = np.load(p["test"])["real"][:, 4:].reshape(-1, 64, 64, 3)[::every]
+    P_ref = _radial_power(np.load(p["ref"])["real"].reshape(-1, 64, 64, 3)).mean(axis=0)
+    x = real / 255.0
+    y = np.round(apply_radial_gain(x, radial_gain(P_ref, _radial_power(x))) * 255) / 255
+    s = ssim_series(x, y)
+    return {"n_frames": int(len(s)), "frac_below_chance": float((s < chance).mean()), "ssim_mean": float(s.mean())}
+
+
 def summarise(frames: dict[str, pd.DataFrame], T: int, thresholds: dict) -> dict:
     out = {
         "T": T,
@@ -288,6 +305,8 @@ def summarise(frames: dict[str, pd.DataFrame], T: int, thresholds: dict) -> dict
             "object_break_trigger": {c: df[df.condition == c].object_break_obj.replace("", np.nan).dropna()
                                      .value_counts().to_dict() for c in CONDITIONS},
             "none_vs_main_rollouts": main_rollout_agreement(df, g),
+            "filter_one_pass_on_real": filter_pass_below_chance(g, T, int(df.seq.nunique()),
+                                                                thresholds[g]["chance_ssim"]),
         }
     return out
 
