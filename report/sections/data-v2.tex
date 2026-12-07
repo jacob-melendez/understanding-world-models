@@ -29,7 +29,7 @@ $x_{t+1}$. The generated video $\hat x$ starts from the same context, $\hat x_t 
 open loop: $\hat x_t \sim p_\theta(\cdot \mid \hat x_{t-4:t-1}, a_{t-4:t-1})$ for $t \ge 4$, using only its own
 previous outputs. This matches how DIAMOND was trained (it predicts $x_{i+4}$ from $x_{i:i+3}$ and $a_{i:i+3}$). We call
 DIAMOND's sampler directly with its Atari imagination settings (3 Euler steps of the EDM probability-flow ODE,
-$\sigma \in [2\cdot10^{-3}, 5]$, $\rho=7$, no stochastic churn), not its \texttt{WorldModelEnv}, which would
+noise levels $\sigma \in [2\cdot10^{-3}, 5]$ with schedule exponent 7, no stochastic churn), not its \texttt{WorldModelEnv}, which would
 reset on predicted episode ends. The denoiser quantizes its output to 8 bits, and that same 8-bit frame is stored
 and fed back. Rollouts are batched, 10 consecutive sequences per batch, with the PyTorch seed set per batch. The diffusion noise
 is therefore reproducible per batch but not per sequence in isolation.

@@ -18,15 +18,15 @@ failure. We therefore rely on the paired comparison with MSE. In Breakout, life 
 \texttt{done\_on\_life\_loss}) could add further breaks; they coincide with only 1 of 17 all-object breaks.
 \item \textbf{Spectral estimates.} The Hann window suppresses the frame borders, so a failure confined to the edge (e.g.\ the
 Breakout side walls or the score) is nearly invisible to every spectral metric. On near-blank frames $P(r)$ is close to
-zero and $D(t)$ grows with $|\log\varepsilon|$; this inflates drift in late Boxing frames, where the boxers have faded. The
+zero and $D(t)$ grows with $|\log\epsilon|$; this inflates drift in late Boxing frames, where the boxers have faded. The
 band edges ($r=6$ and $16$) are fixed and were not tuned.
 \item \textbf{Calibration.} The chance level is estimated from 40 real-vs-real pairs per game at the same step. It assumes that
 unrelated real episodes are a fair stand-in for ``as wrong as a realistic frame can be'', which is less true early on, when
 all episodes start from similar screens.
 \item \textbf{RQ3.} The zero-phase correction made rollouts worse, so we could not show that spectral information helps
-\emph{inside} the loop; we tested only one filter family and one reference spectrum, on 10 sequences each of Breakout and Pong (Section~\ref{sec:rq3}).
-Boxing, whose failure (fading) is the most spectral, was not tested. The RQ3 horizon was measured only with SSIM-based rules;
-the object-tracking labels used for RQ2 were not evaluated on the filtered rollouts.
+\emph{inside} the loop. We tested one filter family and one reference spectrum, on 10 sequences per game (Breakout, Pong and
+Boxing; Section~\ref{sec:rq3}). With $n=10$ the paired tests can detect only large effects, and Pong's controlled-object breaks
+turned out to depend on the sampler's noise, so its RQ3 horizon comparison is noisy.
 \item \textbf{Aliasing extension.} The wheel experiment uses a small CNN on synthetic 32$\times$32 frames, not a world model
 trained on game play; it shows what an MSE-optimal predictor must do, not what DIAMOND does.
 \end{itemize}
