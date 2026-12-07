@@ -8,27 +8,32 @@ long open-loop rollouts. We treat the rollouts as sampled 2D and 3D signals, use
 3. **RQ3 (stretch):** does a zero-phase spectral correction filter extend the stable horizon?
 4. **Extension:** temporal aliasing (the wagon-wheel effect) learned by a small next-frame CNN, with and without motion blur.
 
-The report is [`report/report.pdf`](report/report.pdf).
+The final report is [`report/report-v2.pdf`](report/report-v2.pdf), built from `report/report-v2.tex`,
+`report/refs-v2.bib` and `report/sections/*-v2.tex`. The earlier three-game version stays as `report/report.pdf`.
 
 ## Results in brief
-The data are 60 paired 500-step rollouts: DIAMOND and the real ALE emulator get identical actions, 20 rollouts each for
-Breakout, Pong and Boxing, with 64×64 frames.
-- **RQ1.** Rollouts lose spectral energy from the top down.
-  - The high band (r ≥ 16) decorrelates first and the low band (r < 6) last: in Pong at median step 9 vs 26, in Boxing at
-    10.5 vs 19.5 (Wilcoxon p < 0.005).
-  - Breakout blurs, Boxing fades, and Pong's spectrum stays stable.
+The data are 80 paired 500-step rollouts: DIAMOND and the real ALE emulator get identical actions, 20 rollouts each for
+Breakout, Pong, Boxing and Freeway, with 64×64 frames.
+- **RQ1.** Where the model visibly fails, the spectrum fails from the top down.
+  - Breakout blurs (mid/high-band power falls) and Boxing fades (every band). Pong's and Freeway's spectra stay close
+    to the real ones.
+  - In Pong and Boxing the high band (r ≥ 16) decorrelates first and the low band (r < 6) last: median step 9 vs 26 in
+    Pong, 10.5 vs 19.5 in Boxing.
+  - In Freeway the order is reversed. Its traffic is identical across episodes, so the low-band chance level is tiny.
   - Generated video is temporally *smoother* than real video.
-  - Once the trajectories diverge, MSE and SSIM settle at or below chance level. Spectral drift rises above it in
-    Breakout and Boxing, but not in Pong, whose errors are positional.
-  - There are no transposed-convolution upsampling peaks; DIAMOND upsamples by nearest-neighbour interpolation plus a conv.
-- **RQ2.** A rollout counts as broken when the world model loses the object the actions control.
-  - Spectral drift warns before MSE in 77% of the 31 broken rollouts (p = 1.7e-4). The high-band correlation does so
-    in 71% (p = 1.9e-5).
-  - Varying one factor at a time, the drift result holds across thresholds, the other labels and the other calibration.
-    The high-band result holds across thresholds but not under the baseline calibration.
-  - The shift theorem explains where drift fails: it cannot see positional errors, so it is at chance level in Pong.
-    It sees fading well (AUROC 0.92 in Boxing).
-- **RQ3.** The spectral correction made rollouts worse (SSIM 0.957 → 0.813 on Breakout, 0.951 → 0.739 on Pong).
+  - Once the trajectories diverge, MSE and SSIM settle at or below the chance level. Spectral drift rises above it when
+    the failure is blur or fading (Breakout, Boxing).
+  - There are no upsampling peaks: DIAMOND upsamples by nearest-neighbour interpolation plus a conv, which nulls the
+    spectral images.
+- **RQ2.** A rollout counts as broken when the world model loses the object the actions control. The hand labels in
+  `labeling/manual_labels.csv` confirm these automatic labels.
+  - Spectral drift warns before MSE when the failure is degradation: Boxing 85% of rollouts (p = 1.4e-4), Breakout
+    4 of 4.
+  - It does not when the failure is misplacement (Pong). By the shift theorem, a moved sprite leaves its own power
+    unchanged.
+  - In Freeway, MSE never reaches the warning threshold at all.
+- **RQ3.** A zero-phase spectral correction inside the loop never delayed the loss of the controlled object, and it made
+  every pixel-level measure worse (e.g. Breakout SSIM 0.957 → 0.813).
 - **Extension.** The CNN learns the folded motion exactly (correlation 1.000 with the aliased rate). Box motion blur
   attenuates the aliased motion by |sinc(ν)| but does not remove it.
 
@@ -66,12 +71,18 @@ python scripts/02b_chance_metrics.py         # real-vs-real chance levels
 python scripts/03_label_breaks.py            # SSIM labels and contact sheets
 python scripts/03b_object_breaks.py          # object tracks and all-object breaks, figS3
 python scripts/03c_controlled_breaks.py      # controlled-object breaks (primary RQ2 label)
+python scripts/07b_merge_manual_labels.py    # hand labels (labeling/manual_labels.csv) into break_labels.csv; rerun after 03
 python scripts/04_figures_core.py            # fig1–3, figS1–S2, results/summary_core.json
 python scripts/05_aliasing_extension.py      # fig4
 python scripts/06_spectral_correction.py --game Breakout --T 500   # fig5
 python scripts/06_spectral_correction.py --game Pong --T 500       # fig5_correction_pong
 python scripts/06_spectral_correction.py --synthetic --T 200       # toy blur+noise control, fig5_correction_synthetic
-cd report && latexmk -pdf report.tex
+python scripts/06_spectral_correction.py --game Boxing --T 500     # fig5_correction_boxing
+python scripts/06b_correction_breaks.py                            # RQ3 horizons with the object-tracking labels
+python scripts/07_labeling_kit.py                                  # offline hand-labelling page (labeling/index.html)
+cd report && latexmk -pdf report-v2.tex
 ```
 Scripts 04–06 and the report need only the committed `results/`, apart from the DIAMOND runs inside 06.
-Scripts 01–03b need the rollouts in `data/`, which are not committed.
+Scripts 01–03b and 07 need the rollouts in `data/`, which are not committed. DIAMOND's CPU generation is not bit-for-bit
+reproducible (a few generated sequences diverge after tens of steps between runs), so the committed `results/` come from one
+fixed set of rollouts, the one that was hand-labelled.
