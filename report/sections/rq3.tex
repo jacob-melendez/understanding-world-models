@@ -1,4 +1,4 @@
-% owner: S4 (RQ3 spectral correction)
+% owner: S4 (RQ3 spectral correction); extended by S5 (Boxing, object-tracking horizons)
 \section{RQ3: Spectral Correction Between Steps}
 \label{sec:rq3}
 
@@ -18,100 +18,149 @@ $r>32$ use $G(32)$. By the convolution theorem this is a circular convolution wi
 non-negative and depends only on $|k|$, so $G[k]=G[-k]$ and $g$ is real and even. The filter is therefore
 \emph{zero-phase}: by the shift theorem it changes the amplitude of each frequency without moving any content. Because
 the gain is the amplitude ratio, the output power is about $P_{\mathrm{ref}}$. With $G(0)=1$ the mean brightness is
-unchanged before clipping, and the $[0.5,2]$ clip limits noise amplification (at most $\pm 6$\,dB). The unit tests check
-the following:
-\begin{itemize}
-  \item $G\equiv1$ when the spectra match, and the frame is then unchanged;
-  \item the impulse response is real and even, and the filter commutes with circular shifts;
-  \item the centroid and the cross-correlation peak stay at zero lag;
-  \item for a Gaussian-blurred ($\sigma=0.4$\,px) power-law image, the filter driven by the sharp image's $P(r)$ cuts the
-  log-spectral error by more than 50\% within the default clip.
-\end{itemize}
-The filter is applied as DIAMOND's \texttt{post\_step\_hook}, to every generated frame \emph{before} it is stored and fed
-back as conditioning.
+unchanged before clipping, and the $[0.5,2]$ clip limits the gain to $\pm 6$\,dB. Unit tests check that $G\equiv1$ leaves a
+frame unchanged, that the impulse response is real and even and the filter commutes with circular shifts (centroid and
+cross-correlation peak stay at zero lag), and that for a Gaussian-blurred ($\sigma=0.4$\,px) power-law image the filter
+driven by the sharp image's $P(r)$ cuts the log-spectral error by more than 50\%. The filter is DIAMOND's
+\texttt{post\_step\_hook}: it is applied to every generated frame \emph{before} the frame is quantised to 8 bits, stored and
+fed back as conditioning.
 
 \paragraph{Setup.} $P_{\mathrm{ref}}$ is the mean radial power over all frames of five \emph{separate} real episodes
-(seeds 2000--2004), so the reference never sees a test sequence. The test set for each game is 10 sequences (seeds
-1000--1009, $T=500$) of real frames and actions. Each is rolled out twice from the same four real context frames with the
-same torch seed: without the hook (\texttt{none}) and with it (\texttt{spectral}). The horizon is the contract's
-\texttt{auto\_break} (first $t$ at which SSIM stays below 0.5 for 10 steps), with a missing break censored at $T$. Paired
-tests are two-sided Wilcoxon signed-rank tests over the 10 sequences; with $n=10$, the smallest possible $p$ is 0.002.
-Each condition took about 6--7\,min on 4 CPU cores. Spectral drift $D(t)$ is only a manipulation check, because the
-filter targets the same statistic by construction. The outcomes are SSIM, MSE and the horizon. We ran Breakout (the
-primary game) and Pong.
+(seeds 2000--2004), so the reference never sees a test episode (a few frames, e.g.\ the deterministic start screen, are
+identical across episodes, which is negligible for a mean over 2500 frames). The test set for each of Breakout, Pong and Boxing is 10
+sequences (seeds 1000--1009, $T=500$) of real frames and actions. Each is rolled out twice from the same four real context
+frames with the same torch seed: without the hook (\texttt{none}) and with it (\texttt{spectral}). Each condition took
+5--7.2\,min on 4 CPU cores; re-running Breakout and Pong (this session) reproduced the previously committed per-step metrics,
+break and gain files byte for byte. We
+measure the horizon with the report's labels (Sec.~\ref{sec:objbreaks}), applied to the cached rollouts by
+\texttt{scripts/06b\_correction\_breaks.py}: the \textbf{controlled-object break} \texttt{ctrl\_break} (primary; Breakout
+paddle, Pong agent paddle, Boxing white boxer; $d=4$\,px, 10 persistent steps, also $d=3,6,8$), the all-object
+\texttt{object\_break}, and the chance-level SSIM break \texttt{auto\_break\_chance}. The contract's SSIM\,$<0.5$ rule is
+reported too. A missing break is \textbf{censored at $T=500$} (a lower bound on the horizon; an observed break needs 10
+persistent steps, so it is always $<T$). Paired tests are two-sided Wilcoxon signed-rank tests on spectral$-$none with zero
+differences dropped; with $n=10$ the smallest possible $p$ is 0.002, and on censored data the test is approximate. Spectral
+drift $D(t)$ is only a manipulation check, because the filter targets that statistic by construction.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig5_correction.pdf}
   \includegraphics[width=\linewidth]{../figures/fig5_correction_pong.pdf}
-  \caption{RQ3 on Breakout (top) and Pong (bottom), 10 paired rollouts each, $T=500$. (a, a$'$)~Median and IQR of $D(t)$
-  and MSE. (b)~No rollout reaches the SSIM$<0.5$ break in either condition, so each sequence's mean SSIM over $t\ge4$ is
-  shown instead (red: lower with the filter). (c)~Mean applied gain $G(r)$ and its IQR, with the low/mid/high bands
-  shaded.}
+  \includegraphics[width=\linewidth]{../figures/fig5_correction_boxing.pdf}
+  \caption{RQ3 on Breakout (top), Pong (middle) and Boxing (bottom), 10 paired rollouts each, $T=500$. (a, a$'$)~Median
+  and IQR of $D(t)$ and MSE. (b)~Breakout and Pong: no rollout reaches SSIM$<0.5$ in either condition, so each sequence's
+  mean SSIM over $t\ge4$ is shown instead; Boxing: paired SSIM$<0.5$ break steps (\texttt{none} censored at $T$, $\blacktriangle$).
+  Red: worse with the filter. (c)~Mean applied gain $G(r)$ and its IQR, with the low/mid/high bands shaded.}
   \label{fig:rq3}
 \end{figure}
 
-\paragraph{Results.}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig5_correction_horizons.pdf}
+  \caption{Controlled-object break step (\texttt{ctrl\_break}, $d=4$\,px) per sequence, \texttt{none} vs \texttt{spectral}.
+  Open triangles: no break within $T=500$ (censored at $T$). Bars: medians with censoring. Green/red/grey: later/earlier/same
+  break with the filter (equal pairs slightly jittered). Titles: sequences broken per condition, counts improved/unchanged/worse,
+  Wilcoxon $p$. Source: \texttt{results/correction\_breaks\_summary.json}.}
+  \label{fig:rq3-horizons}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig5_correction_boxing_frames.pdf}
+  \caption{Boxing, sequence 0: real frames (top), the unfiltered rollout (middle; the boxers drift and then fade into the
+  ring) and the filtered rollout (bottom; a runaway into saturated colour patterns between $t=30$ and $t=45$).}
+  \label{fig:rq3-boxing}
+\end{figure}
+
+\paragraph{Results: horizons (Table~\ref{tab:rq3}, Fig.~\ref{fig:rq3-horizons}).}
 \begin{itemize}
-  \item \textbf{The horizon cannot be compared at the contract threshold.} In all 40 rollouts, DIAMOND never breaks at
-  SSIM\,$<0.5$ within 500 steps, so every run is censored and the change in break step is $0$ for all 20 pairs.
-  \item \textbf{Every outcome measure got worse with the filter} (Fig.~\ref{fig:rq3}):
-  \begin{itemize}
-    \item \emph{Breakout.} Mean SSIM fell from 0.957 to 0.813, and mean MSE rose from $1.83\times10^{-3}$ to
-    $3.64\times10^{-3}$ (10/10 sequences worse, $p=0.002$).
-    \item \emph{Pong.} SSIM fell from 0.951 to 0.739, and MSE rose from $0.60\times10^{-3}$ to $2.89\times10^{-3}$ (10/10
-    worse, $p=0.002$).
-  \end{itemize}
-  \item \textbf{Stricter thresholds favour no filter.} We re-ran \texttt{auto\_break} with stricter SSIM thresholds:
-  \begin{itemize}
-    \item at SSIM\,$<0.9$, 3/10 unfiltered Breakout rollouts break, against all 10 filtered ones (each at $t=4$);
-    \item on Pong, 1/10 unfiltered rollouts break, against 10/10 filtered ones, with a median break at $t=18.5$;
-    \item at SSIM\,$<0.8$, no unfiltered rollout breaks in either game, but every filtered one does (Pong median
-    $t=60$).
-  \end{itemize}
-  \item \textbf{The manipulation check is mixed.}
-  \begin{itemize}
-    \item \emph{Breakout.} Mean drift fell slightly, from 0.366 to 0.290 (8/10 sequences, $p=0.32$). Over $t\in[4,30]$,
-    however, it rose from 0.089 to 0.492 ($p=0.002$), above the floor
-    $\overline{D}(P_{\mathrm{ref}},P_{\mathrm{real}})=0.277$.
-    \item \emph{Pong.} Drift roughly doubled, from 0.550 to 1.068 (10/10, $p=0.002$), against a floor
-    $\overline{D}(P_{\mathrm{ref}},P_{\mathrm{real}})=0.535$. The generated Pong frames have too
-    little high-band power, so the high band was boosted by an average of $1.47\times$, and 23\% of high-band gains hit the
-    $2\times$ ceiling. In Breakout the mean gain stays within $1.00$--$1.04$ in every band.
-  \end{itemize}
+  \item \textbf{Primary label: no effect on the controlled object.} The filter neither delays nor hastens the loss of the
+  controlled object in any game. Breakout: 4/10 sequences break in each condition; 9 pairs are identical and one breaks
+  earlier with the filter (144$\to$55); $p=1.0$. Pong: 3/10 break without and 5/10 with the filter (2 later, 5 unchanged,
+  3 earlier, $p=0.63$). Boxing: every rollout loses the white boxer early in both conditions (median 34 vs 42.5 steps;
+  6 later, 2 unchanged, 2 earlier, $p=0.75$). The same holds at $d=3,6,8$\,px (every $p>0.47$, or undefined when all pairs are equal).
+  \item \textbf{All-object label: unchanged.} These breaks are dominated by the unpredictable serve
+  (Sec.~\ref{sec:objbreaks}): medians 6 vs 6 (Breakout, 8/10 vs 10/10 broken, $p=0.5$), 14 vs 14 (Pong, all 10 pairs
+  identical) and 21 vs 16 steps (Boxing, $p=0.54$).
+  \item \textbf{Pixel-level labels: much earlier with the filter.} At the chance-level SSIM threshold every filtered rollout
+  breaks, and 29 of 30 pairs break earlier: Breakout 4/10$\to$10/10 broken, all at $t=4$ ($p=0.002$); Pong 5/10$\to$10/10,
+  median 410$\to$6 ($p=0.002$); Boxing 8/10$\to$10/10, median 57$\to$13 ($p=0.006$). In Boxing the filter even crosses the
+  contract's SSIM\,$<0.5$ rule, which no unfiltered rollout in any game reaches: all 10 filtered Boxing rollouts break
+  (median $t=33.5$, range 27--47).
+\end{itemize}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llcccc}
+\hline
+game & label & broken (none / spec.) & median (none / spec.) & $\uparrow$ / $=$ / $\downarrow$ & $p$ \\
+\hline
+Breakout & \texttt{ctrl\_break} & 4 / 4 & 500 / 500 & 0 / 9 / 1 & 1.0 \\
+         & \texttt{object\_break} & 8 / 10 & 6 / 6 & 0 / 8 / 2 & 0.50 \\
+         & \texttt{auto\_break\_chance} & 4 / 10 & 500 / 4 & 0 / 0 / 10 & 0.002 \\
+Pong     & \texttt{ctrl\_break} & 3 / 5 & 500 / 484 & 2 / 5 / 3 & 0.63 \\
+         & \texttt{object\_break} & 10 / 10 & 14 / 14 & 0 / 10 / 0 & -- \\
+         & \texttt{auto\_break\_chance} & 5 / 10 & 410 / 6 & 0 / 0 / 10 & 0.002 \\
+Boxing   & \texttt{ctrl\_break} & 10 / 10 & 34 / 42.5 & 6 / 2 / 2 & 0.75 \\
+         & \texttt{object\_break} & 10 / 10 & 21 / 16 & 3 / 2 / 5 & 0.54 \\
+         & \texttt{auto\_break\_chance} & 8 / 10 & 57 / 13 & 1 / 0 / 9 & 0.006 \\
+\hline
+\end{tabular}
+\caption{RQ3 horizons, 10 paired sequences per game. Medians include censored runs at $T=500$. $\uparrow$/$=$/$\downarrow$:
+break later / same / earlier with the filter. $p$: two-sided Wilcoxon (-- : all differences zero).
+Source: \texttt{results/correction\_breaks\_summary.json}.}
+\label{tab:rq3}
+\end{table}
+
+\paragraph{Results: fidelity and manipulation check (Fig.~\ref{fig:rq3}).}
+\begin{itemize}
+  \item \textbf{Mean SSIM and MSE got worse in all 30 pairs.} Mean SSIM over $t\ge4$ fell from 0.957 to 0.813
+  (Breakout), 0.951 to 0.739 (Pong) and 0.846 to 0.228 (Boxing); mean MSE rose from $1.83\times10^{-3}$ to
+  $3.64\times10^{-3}$, $0.60\times10^{-3}$ to $2.89\times10^{-3}$ and $4.71\times10^{-3}$ to $9.13\times10^{-2}$ (10/10
+  sequences worse in each game, $p=0.002$).
+  \item \textbf{The filter does hit its spectral target, most clearly in Boxing.} Unfiltered Boxing rollouts lose almost
+  all structure as the boxers fade (mean drift 3.13); the filter holds drift at 0.33 (10/10 lower, $p=0.002$), close to the
+  floor $\overline{D}(P_{\mathrm{ref}},P_{\mathrm{real}})=0.24$, yet the frames it produces are colour noise
+  (Fig.~\ref{fig:rq3-boxing}). The mean Boxing gain, averaged over the radial bins of each band, is 1.21, 1.23 and 1.17 (low, mid, high). In Breakout drift
+  fell slightly (0.366$\to$0.290, 8/10, $p=0.32$) but rose over $t\in[4,30]$ (0.089$\to$0.492, $p=0.002$). In Pong it doubled
+  (0.550$\to$1.068, $p=0.002$): the generated frames lack high-band power, the high band was boosted by $1.47\times$ on
+  average, and 23\% of high-band gains hit the $2\times$ ceiling.
 \end{itemize}
 
 \paragraph{Controls.}
 \begin{itemize}
-  \item \textbf{One pass on real frames.} Applying the filter once to the real test frames already costs SSIM
-  (mean 0.884 on Breakout, minimum 0.643; mean 0.933 on Pong). This is Gibbs-like ringing from a ring-wise gain applied
-  to the hard edges and flat black backgrounds of Atari frames, and SSIM is very sensitive to it.
-  \item \textbf{Perfect world model.} Here the next frame is the previous frame plus the \emph{true} change, with the
-  filter in the loop. Without the filter this reproduces the real video exactly.
-  \begin{itemize}
-    \item On Breakout it breaks after a median of 34 steps (9/10 sequences) and drifts $+0.064$ brighter. The cause is
-    that clipping at 0 rectifies the negative ringing lobes, which adds energy the next step measures and ``corrects''
-    again.
-    \item The synthetic toy model in \texttt{results/correction\_synthetic\_summary.json} adds blur and noise at each
-    step. With the filter, drift falls from 1.68 to 0.32, but the median break moves \emph{earlier}, from step 117 to
-    step 8.
-  \end{itemize}
-  \item \textbf{DIAMOND resists that runaway.} DIAMOND under the filter never reaches the SSIM\,$<0.5$ break. Its
-  denoiser maps the filtered frames back toward the training distribution at each step, which bounds the damage. On
-  Breakout, SSIM recovers to about 0.87 after $t\approx200$.
+  \item \textbf{One pass on real frames} already costs SSIM: mean 0.884 (Breakout), 0.933 (Pong) and 0.878 (Boxing). This
+  is Gibbs-like ringing from a ring-wise gain applied to hard sprite edges and flat backgrounds. One pass alone pushes
+  50\% of real Breakout frames and 55\% of real Pong frames (23\% in Boxing) below their game's chance SSIM
+  (\texttt{filter\_one\_pass\_on\_real} in \texttt{correction\_breaks\_summary.json}), so the early
+  filtered \texttt{auto\_break\_chance} breaks ($t=4$ in Breakout, median 6 in Pong) largely measure the filter's own ringing.
+  The object-tracking label does not use pixel similarity and is the fairer horizon, although the colour-based tracker can
+  still be affected by the filter's colour shifts.
+  \item \textbf{Perfect world model}: the next frame is the previous one plus the \emph{true} change, with the filter in the
+  loop (without the filter this reproduces the real video exactly). It still breaks at SSIM\,$<0.5$ after a median of 34
+  steps on Breakout (9/10) and 44.5 on Boxing (10/10; mean SSIM 0.38); Pong survives (8/10 censored). Clipping at 0
+  rectifies the negative ringing lobes, which adds energy that the next step measures and ``corrects'' again: a positive
+  feedback loop. Under the filter DIAMOND stays above SSIM\,0.5 on Breakout and Pong (its denoiser pulls frames back toward
+  the training distribution), but not on Boxing, where the filtered rollouts run away like the perfect-model control.
+  \item \textbf{Consistency}: the unfiltered labels agree in broken/unbroken status with the main rollouts of
+  Sec.~\ref{sec:objbreaks} (same environment seeds, but a different rollout batch and sampler noise) for all 10 Breakout and
+  Boxing sequences under \texttt{ctrl\_break}. In Pong only 4/10 agree (all unbroken in both): the 3 broken sequences here and
+  the 3 broken there are disjoint, so Pong's controlled-object breaks depend on sampler noise.
 \end{itemize}
 
-\paragraph{Interpretation.} RQ3's answer is negative: the spectral correction did not extend the stable horizon and it
-reduced fidelity on every outcome. We see three reasons.
+\paragraph{Interpretation.} RQ3's answer is negative on all three games and all labels: the spectral correction did not
+extend the horizon of the object the agent controls, and it shortened the chance-level SSIM horizon in 29 of 30 pairs
+(and, in Boxing, pushed every rollout through the SSIM\,$<0.5$ break). Even Boxing, whose failure
+is the most spectral (fading lowers $P(r)$ at all $r$), gets no benefit: restoring the \emph{amount} of energy at each
+radius does not restore \emph{where} it sits. We see three reasons.
 \begin{enumerate}
-  \item \textbf{Magnitude is not meaning.} The radial power spectrum discards phase, and therefore position. A misplaced
-  ball or paddle, the main open-loop failure, has nearly the same $P(r)$ as the correct frame, so no zero-phase filter
-  can fix it.
-  \item \textbf{$P_{\mathrm{ref}}$ is a population mean, not a target for each frame.} Individual Atari frames
-  legitimately differ from the mean spectrum (the floor above is 0.28 on Breakout and 0.54 on Pong). Pulling each frame
-  toward the average injects error even where the model was right.
-  \item \textbf{Boosting the high band amplifies what diffusion leaves there.} In Pong, gains of up to $2\times$ above
-  $r=16$ amplify sampler noise and quantisation residue rather than restore detail.
+  \item \textbf{Magnitude is not meaning.} $P(r)$ discards phase, and therefore position. A misplaced paddle or boxer has
+  nearly the same $P(r)$ as the correct frame, so no zero-phase filter can move it back; when a boxer fades, the filter
+  re-amplifies whatever residue is left (Fig.~\ref{fig:rq3-boxing}).
+  \item \textbf{$P_{\mathrm{ref}}$ is a population mean, not a target for each frame.} Individual frames legitimately differ
+  from it (floors 0.28, 0.54 and 0.24 for Breakout, Pong and Boxing), so pulling each frame to it injects error where the
+  model was right.
+  \item \textbf{Gain plus clipping inside a loop is unstable.} Amplified ringing is rectified by the $[0,1]$ clip and re-fed,
+  as the perfect-model control shows; the outcome depends on whether the world model's prior damps it.
 \end{enumerate}
-A useful correction would need to be phase-aware or conditioned on the frame's content, for example spectral guidance
-inside the denoiser. A global post-hoc equaliser between steps is not enough.
+A useful correction would need to be phase-aware or conditioned on content, for example spectral guidance inside the
+denoiser. A global post-hoc equaliser between steps is not enough.
