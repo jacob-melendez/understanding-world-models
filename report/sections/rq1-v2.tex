@@ -4,17 +4,26 @@
 
 \paragraph{Calibration.}
 To compare metrics that live on different scales, we express each one as an error $e_m(t)\ge0$: MSE, $1-\mathrm{SSIM}$,
-$D(t)$, $1-\rho_b$ for band $b$, $|\log_2(\text{share}_{gen}/\text{share}_{real})|$, and the absolute flicker difference.
+$D(t)$, $1-\rho_b$ for band $b$, $|\log_2(E_b^{\text{gen}}/E_b^{\text{real}})|$ for the band share $E_b$ of Section~\ref{sec:toolkit}, and the absolute flicker difference.
 We divide each error by its \emph{chance level} $c_m(t)$, the median of the same error between real frames of two
 \emph{different} episodes at the same step (40 real-vs-real pairs per game, 21-step rolling median). The normalised error
 $u_m(t)=e_m(t)/c_m(t)$ is 0 for a perfect rollout and 1 for a rollout no closer to the truth than an unrelated, realistic frame
 of the same game.
 
+\paragraph{Statistical vocabulary.} A metric \emph{departs} from the real video (RQ1), or \emph{warns} (RQ2), at the first step
+$t\ge4$ at which $u_m(t)>\theta$ for 5 consecutive steps, with $\theta=0.5$ (half the chance level). To compare two such steps
+across rollouts we use the \emph{Wilcoxon signed-rank test}, a distribution-free counterpart of the paired $t$-test: it ranks the
+absolute paired differences and asks whether the ranks of the positive and the negative differences are out of balance. It is
+two-sided in RQ1 and one-sided (metric earlier than MSE) in RQ2. The \emph{AUROC} (area under the receiver-operating-characteristic
+curve) measures, without fixing a threshold, how well a per-frame error separates post-break frames from all other frames: it is
+the probability that a randomly chosen post-break frame has the larger error (ties count one half), so 0.5 is chance and 1 is
+perfect separation. IQR is the interquartile range (25th to 75th percentile).
+
 \paragraph{The spectrum loses energy from the top down.}
 Figure~\ref{fig:drift} (top) shows the ratio of the mean generated to the mean real radial spectrum at several horizons.
 In \textbf{Breakout} the low band is unchanged at $t=499$ (mean $\log_{10}$ ratio $-0.00$), while the mid and high bands
-have lost energy ($-0.14$ and $-0.19$, i.e.\ 28\% and 35\% less power). Over the last 50 steps the high band's share of the
-radial spectrum (the sum of $P(r)$ over $r=1,\dots,32$) is $2^{-0.68}=0.62$ times its real value, and the mid band's is $2^{-0.53}=0.69$ times. This is the
+have lost energy ($-0.14$ and $-0.19$, i.e.\ 28\% and 35\% less power). Over the last 50 steps the high-band share $E_\text{high}^{\text{gen}}$ is $2^{-0.68}=0.62$ times
+$E_\text{high}^{\text{real}}$, and the mid-band share is $2^{-0.53}=0.69$ times its real value. This is the
 signature of blurring. The first generated frame ($t=4$) already lacks high-band power ($-0.22$); the deficit disappears by
 $t=25$ and then regrows, together with the mid band, from $t=50$ onward. In \textbf{Boxing} the loss is
 much larger and reaches every band ($-1.20$, $-1.49$ and $-1.53$ for low, mid and high at $t=499$): the generated boxers fade
@@ -101,7 +110,8 @@ median controlled-object break.}
 \centering
 \includegraphics[width=\linewidth]{../figures/fig2_band_corr_map.pdf}
 \caption{\textbf{Band $\times$ horizon.} Top: median band-limited correlation between generated and real frames in 10-step bins.
-Bottom: $\log_2$ ratio of each band's share of the radial spectrum ($\sum_{r=1}^{32}P(r)$), generated vs.\ real (median and IQR).}
+Bottom: $\log_2(E_b^{\text{gen}}/E_b^{\text{real}})$, where $E_b$ is band $b$'s share of the non-DC radial spectrum
+$\sum_{r=1}^{32}P(r)$ (median and IQR).}
 \label{fig:bandmap}
 \end{figure}
 
