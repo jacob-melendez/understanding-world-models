@@ -1,0 +1,30 @@
+% owner: integrator
+\section{Introduction}
+A \emph{world model} learns to predict the next observation of an environment from past observations and an action,
+so that an agent can plan or even train entirely inside it~\citep{ha2018world}. Modern world models such as
+DIAMOND~\citep{alonso2024diamond} generate Atari frames with a diffusion model and are good enough for an agent to learn
+the game ``in imagination''. Their weak point is the long open-loop rollout. Each predicted frame is fed back as input to
+the next prediction, so small errors compound: objects blur, flicker or disappear, and the rollout eventually stops
+resembling the game.
+
+Rollout quality is usually scored with pixel metrics such as mean-squared error (MSE). MSE averages over every spatial scale at
+once, and it heavily penalises an object that is drawn correctly but sits a few pixels away from where it should be. Recent work
+on video generation finds that the breakdown has a \emph{spectral} signature, with low-frequency energy drifting while fine
+detail is lost~\citep{li2026freqforcing}. Generative CNNs are also known to leave periodic artefacts in the spectrum through
+their upsampling layers~\citep{durall2020watch}.
+
+This project treats world-model rollouts as sampled two-dimensional signals and builds a frequency-domain diagnostic for
+them. We pair DIAMOND rollouts with the real emulator under identical actions and ask three questions:
+\begin{enumerate}
+  \item \textbf{RQ1: where do rollouts fail spectrally?} Which radial frequency bands drift from the ground truth first?
+  \item \textbf{RQ2: is spectral drift an early warning?} Does it flag failure before pixel MSE does?
+  \item \textbf{RQ3 (stretch goal): can a filter help?} Does a zero-phase spectral correction applied between steps extend the stable horizon?
+\end{enumerate}
+As an extension, we study \emph{temporal} aliasing. Atari world models see only every fourth emulator frame, so fast motion can
+alias, and we test whether a learned next-frame predictor reproduces the wagon-wheel fold.
+
+The report is organised as follows. Section~\ref{sec:background} reviews the signal-processing background, and
+Section~\ref{sec:concepts} maps each course topic to where it is used. Section~\ref{sec:toolkit} builds and validates the
+spectral toolkit, and Section~\ref{sec:data} describes the paired rollouts and the failure labels.
+Sections~\ref{sec:rq1}--\ref{sec:rq3} answer the three research questions, Section~\ref{sec:extension} presents the
+temporal-aliasing extension, and Section~\ref{sec:limitations} discusses limitations and concludes.

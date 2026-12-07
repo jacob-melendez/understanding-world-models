@@ -1,0 +1,43 @@
+% owner: integrator
+\section{Background}
+\label{sec:background}
+\paragraph{Frames as sampled 2D signals.}
+A frame is a 2D signal $x[n_1,n_2]$ obtained by sampling a continuous scene on a $64\times 64$ grid and quantising it to
+8 bits per channel. We work with the luminance $Y = 0.299R + 0.587G + 0.114B \in [0,1]$. Its 2D DFT is
+\begin{equation}
+  X[k_1,k_2] = \sum_{n_1=0}^{N-1}\sum_{n_2=0}^{N-1} x[n_1,n_2]\, e^{-j2\pi (k_1 n_1 + k_2 n_2)/N}, \qquad N = 64 .
+\end{equation}
+The highest representable spatial frequency is the Nyquist frequency of $N/2 = 32$ cycles per frame width.
+Two steps of the acquisition chain matter for what follows. First, the emulator's $210\times160$ screen is reduced to
+$64\times64$ by averaging over pixel areas (\texttt{INTER\_AREA}). This is decimation preceded by a box low-pass filter, which
+suppresses (but does not remove) content above the new Nyquist frequency before it can alias. Second, quantisation to
+$B=8$ bits adds an error that is well modelled as uniform on $[-\Delta/2,\Delta/2]$ for a step size
+$\Delta = 1/(2^B-1) = 1/255$, so it has variance $\Delta^2/12$ per channel. For luminance, the variance is
+$(0.299^2+0.587^2+0.114^2)\,\Delta^2/12 \approx 5.7\times10^{-7}$. Because this error is white, it adds a flat floor of that
+height to the power spectrum. A spectral measurement is meaningful only where the signal power stays well above this floor.
+
+\paragraph{Power spectrum and the shift theorem.}
+By the shift theorem, a circular translation $x[n_1-m_1, n_2-m_2]$ multiplies $X$ by the linear phase
+$e^{-j2\pi(k_1 m_1 + k_2 m_2)/N}$ and leaves $|X|^2$ unchanged. A power spectrum therefore measures \emph{what} structure an
+image contains, at which scales, but not \emph{where} it is. This makes it a natural complement to pixel metrics. An object drawn
+correctly but displaced by a few pixels costs a large MSE but almost nothing spectrally, whereas a blurred or noisy frame changes
+its spectrum even when the layout is right. Natural and game images have power concentrated at low frequencies, so we
+summarise the 2D spectrum by its \emph{radial average} $P(r)$ over annuli of radius $r = \sqrt{k_1^2+k_2^2}$.
+
+\paragraph{Windowing and leakage.}
+The DFT implicitly treats the frame as periodic. The mismatch between opposite edges acts like a sharp discontinuity and leaks power
+into high frequencies. As in power spectral density estimation, we multiply by a separable Hann window before the DFT, trading a
+slightly wider main lobe for much lower sidelobes, and we normalise by the window energy.
+
+\paragraph{Filtering and the convolution theorem.}
+Convolution in space is multiplication in frequency. A blur is a low-pass filter whose effect on $P(r)$ is multiplication by
+$|H(r)|^2$. Conversely, a filter whose frequency response is real, non-negative and radially symmetric is \emph{zero-phase}: it reshapes the
+spectrum without moving content. RQ3 relies on this.
+
+\paragraph{Sampling in time.}
+A rollout is also sampled in time, one agent step every four emulator frames. Motion faster than half the agent's frame rate
+aliases. In our extension, a rotating wheel with $N$ spokes (here $N$ is the spoke count, not the DFT size) looks the same after
+every $1/N$ of a turn, so its fundamental frequency is $N f_r$. Sampling at $f_s$ makes the normalised frequency
+$\nu = N f_r/f_s$ indistinguishable from $\nu_{\text{alias}} = \nu - \operatorname{round}(\nu)$: once $\nu>1/2$ the wheel
+appears to turn backwards, and at $\nu=1$ it appears to stand still.
+A temporal box filter (motion blur) is an imperfect anti-aliasing filter, with the response $|\mathrm{sinc}(f\tau)|$.

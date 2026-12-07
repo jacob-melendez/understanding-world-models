@@ -1,0 +1,57 @@
+% owner: integrator
+\section{Course Concepts Used in This Project}
+\label{sec:concepts}
+
+Every measurement in this report is a direct application of a topic from the course. Table~\ref{tab:concepts} is a map
+from each topic to where it is used and what it lets us conclude; the sections that follow give the details.
+
+\begin{table}[ht]
+\centering
+\caption{\textbf{Course topics and where they are used.} Weeks follow the course schedule given in the proposal.}
+\label{tab:concepts}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}p{0.2\linewidth}X@{}}
+\toprule
+Course topic & Use in this project and what it shows \\
+\midrule
+Sampling and quantisation (weeks 1--2) &
+Each frame is a $64\times64$ sampling of the $210\times160$ screen. The \texttt{INTER\_AREA} resize is a box
+anti-aliasing filter followed by decimation (\S\ref{sec:data}). Time is sampled at one agent step per four emulator
+frames (\S\ref{sec:extension}). The 8-bit quantisation noise, $\Delta^2/12$ per channel with $\Delta=1/255$, sets a white
+floor in the power spectrum. That floor lies far below every measured $P(r)$, so the high-band losses we report are real
+and not quantisation artefacts (\S\ref{sec:rq1}). \\
+LTI filters and convolution (weeks 3--4) &
+A blur is a low-pass filter. The band-limited correlation applies ideal annular band-pass filters to both frames
+(\S\ref{sec:toolkit}). A camera shutter is a temporal box filter whose frequency response is a sinc
+(\S\ref{sec:extension}). \\
+Correlation (weeks 3--4) &
+Pearson correlation of band-pass-filtered frames tells us at which scales the generated frame still matches the real one
+(\S\ref{sec:toolkit}, \S\ref{sec:rq1}). FFT-based circular cross-correlation of angular profiles measures the wheel's rotation
+per frame (\S\ref{sec:extension}). Frame-to-frame comparisons under shifted action sequences verify the alignment of the paired
+videos (\S\ref{sec:data}). \\
+Power spectral density (week 4) &
+A windowed periodogram, normalised by the window energy and checked against Parseval's relation, is radially averaged into $P(r)$
+and summarised by band shares and the spectral drift $D(t)$. A per-pixel temporal DFT gives a flicker index (\S\ref{sec:toolkit}). \\
+Shift theorem (weeks 5--6) &
+A translation changes only the phase of the DFT, so $P(r)$ and $D(t)$ ignore where objects are. This predicts, and the data
+confirm, that drift is blind to misplaced objects (Pong) but sensitive to fading and blur (Boxing, Breakout), while the
+phase-sensitive band correlation detects both (\S\ref{sec:rq2}). \\
+Convolution theorem (weeks 5--6) &
+Filtering is multiplication in frequency. A model that applied a mild low-pass $H(r)$ at every autoregressive step would
+multiply the spectrum by $|H(r)|^{2t}$, removing high frequencies first. We use this as a qualitative model of the top-down
+energy loss (\S\ref{sec:rq1}). The RQ3 correction is a real, non-negative, radially symmetric gain applied in the DFT
+domain, hence a zero-phase filter that reshapes the spectrum without moving content (\S\ref{sec:rq3}). \\
+DFT windowing and leakage (week 7) &
+A finite frame is a product with a rectangle, so its DFT is convolved with a Dirichlet kernel. The Hann window cuts the
+leakage of an off-bin tone from $6.6\%$ to $3.8\times10^{-4}$ at the price of a wider main lobe, and it attenuates the frame
+borders, a caveat we carry into the analysis (\S\ref{sec:toolkit}). \\
+Nyquist rate and aliasing (week 7) &
+Spatial frequencies run up to Nyquist, $r=32$ cycles per frame. We check for the periodic spectral peaks that
+upsampling layers can alias into generated images, and find none, consistent with DIAMOND's interpolation-based upsampling
+(\S\ref{sec:rq1}). In time, a wheel turning faster than half the frame rate aliases (the wagon-wheel effect). A CNN trained
+on such video learns the folded motion exactly, and motion blur only attenuates the aliased motion by $|\mathrm{sinc}|$
+(\S\ref{sec:extension}). \\
+\bottomrule
+\end{tabularx}
+\end{table}

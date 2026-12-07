@@ -513,6 +513,24 @@ def figS1_flicker(games, metrics, summary):
     plt.close(fig)
 
 
+def quantization_floor(games, spectra, summary):
+    """8-bit quantisation noise floor of the luminance periodogram vs the measured mean P(r).
+
+    Each RGB channel is quantised with step Delta = 1/255; modelled as independent uniform errors of variance Delta^2/12,
+    the luminance Y = 0.299R + 0.587G + 0.114B carries noise of variance (0.299^2 + 0.587^2 + 0.114^2) Delta^2/12. That
+    noise is white, so (with the toolkit's window normalisation) its expected periodogram is that variance in every bin.
+    If P(r) stays far above it, the measured high-band losses are not quantisation artefacts."""
+    var_y = (0.299 ** 2 + 0.587 ** 2 + 0.114 ** 2) * (1 / 255) ** 2 / 12
+    out = {"floor": var_y}
+    for g in games:
+        sp = spectra[g]
+        Pr, Pg = sp["P_real_t"][4:].mean(0), sp["P_gen_t"][4:].mean(0)
+        out[g] = {"min_P_real": float(Pr[1:].min()), "min_P_gen": float(Pg[1:].min()),
+                  "P_real_r32": float(Pr[32]), "P_gen_r32": float(Pg[32]),
+                  "min_ratio_real": float(Pr[1:].min() / var_y), "min_ratio_gen": float(Pg[1:].min() / var_y)}
+    summary["supp"]["quantization_floor"] = out
+
+
 def figS2_peaks(games, spectra, summary):
     n = len(games)
     fig, axes = plt.subplots(n, 3, figsize=(6.0, 2.0 * n), squeeze=False)
@@ -643,6 +661,7 @@ def main():
     # ---------------------------------------------------------------- supplementary
     figS1_flicker(games, metrics, summary)
     figS2_peaks(games, spectra, summary)
+    quantization_floor(games, spectra, summary)
     (RES / "summary_core.json").write_text(json.dumps(summary, indent=1, default=float))
     print(f"primary label={primary}, calibration={calib}")
     print(json.dumps(summary["rq2"][primary][calib][str(thr0)], indent=1, default=float)[:2500])
