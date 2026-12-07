@@ -53,7 +53,7 @@ COLORS: dict[str, str] = {
 }
 
 # games
-GAME_COLORS: dict[str, str] = {"Breakout": OI["blue"], "Pong": OI["vermillion"], "Boxing": OI["green"]}
+GAME_COLORS: dict[str, str] = {"Breakout": OI["blue"], "Pong": OI["vermillion"], "Boxing": OI["green"], "Freeway": "#882255"}  # Tol wine: distinct from the metric colours
 
 METRIC_LABELS: dict[str, str] = {
     "mse": "pixel MSE", "ssim": "SSIM", "drift": r"spectral drift $D(t)$",

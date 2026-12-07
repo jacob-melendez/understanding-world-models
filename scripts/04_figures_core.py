@@ -42,14 +42,14 @@ from spectral_forensics.spectra import BANDS, EPS, find_periodic_peaks
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
-GAMES_ORDER = ["Breakout", "Pong", "Boxing"]
+GAMES_ORDER = ["Breakout", "Pong", "Boxing", "Freeway"]
 BAND_NAMES = ["low", "mid", "high"]
 RQ2_METRICS = ["mse", "ssim", "drift", "corr_low", "corr_mid", "corr_high", "share_high", "flicker"]
 METRIC_LABELS = {
     "mse": "pixel MSE", "ssim": "SSIM", "drift": "spectral drift $D$",
     "corr_low": "corr, low band", "corr_mid": "corr, mid band", "corr_high": "corr, high band",
     "share_low": "low-band share", "share_mid": "mid-band share", "share_high": "high-band share",
-    "flicker": "flicker index", "obj": "object pos. (reference)",
+    "flicker": "flicker index", "obj": "object pos. (ref.)",
 }
 METRIC_COLORS = {"mse": COLORS["mse"], "ssim": COLORS["ssim"], "drift": COLORS["drift"],
                  "corr_low": COLORS["low"], "corr_mid": COLORS["mid"], "corr_high": COLORS["high"],
@@ -60,8 +60,9 @@ KS = (2.0, 3.0, 4.0)
 LABEL_SOURCES = {"ctrl": "ctrl_break", "ctrl_d3": "ctrl_break_d3", "ctrl_d6": "ctrl_break_d6",
                  "ctrl_d8": "ctrl_break_d8",
                  "object": "object_break", "chance_ssim": "auto_break_chance", "ssim05": "auto_break",
-                 "object_d3": "object_break_d3", "object_d6": "object_break_d6", "object_d8": "object_break_d8"}
-CONTROLLED = {"Breakout": ["paddle"], "Pong": ["agent_paddle"], "Boxing": ["white_boxer"]}
+                 "object_d3": "object_break_d3", "object_d6": "object_break_d6", "object_d8": "object_break_d8",
+                 "manual": "manual_break"}
+CONTROLLED = {"Breakout": ["paddle"], "Pong": ["agent_paddle"], "Boxing": ["white_boxer"], "Freeway": ["chicken"]}
 ROLL = 21
 
 
@@ -131,14 +132,53 @@ def normalised(err: pd.DataFrame, curves: pd.DataFrame) -> pd.DataFrame:
 
 
 def effective_break(labels: pd.DataFrame, source: str) -> pd.DataFrame:
-    """Effective break = manual_break if present, else the column named by LABEL_SOURCES[source]."""
+    """Break step per rollout under one label source (the column LABEL_SOURCES[source]); NaN = never broke.
+
+    Hand labels are their own source ("manual", from labeling/index.html via 07b) and do not override the automatic
+    sources. For "manual", only reviewed rollouts are returned (manual_status 'break' or 'no_break'); 'unsure' and
+    unlabelled rollouts are left out, so they count neither as broken nor as never broken."""
     col = LABEL_SOURCES[source]
     lab = labels[["game", "seq"]].copy()
+    if source == "manual":
+        st = labels["manual_status"] if "manual_status" in labels.columns else pd.Series(np.nan, index=labels.index)
+        keep = st.isin(["break", "no_break"])
+        lab["break"] = pd.to_numeric(labels[col].where(st.eq("break")), errors="coerce")
+        lab["label_source"] = source
+        return lab[keep.values].reset_index(drop=True)
     auto = labels[col] if col in labels.columns else pd.Series(np.nan, index=labels.index)
-    man = labels["manual_break"] if "manual_break" in labels.columns else pd.Series(np.nan, index=labels.index)
-    lab["break"] = pd.to_numeric(man.where(man.notna(), auto), errors="coerce")
-    lab["label_source"] = np.where(man.notna(), "manual", np.where(auto.notna(), source, "none"))
+    lab["break"] = pd.to_numeric(auto, errors="coerce")
+    lab["label_source"] = np.where(auto.notna(), source, "none")
     return lab
+
+
+def manual_agreement(labels: pd.DataFrame, games) -> dict:
+    """Agreement of the hand labels with the automatic ones, per game and pooled (reviewed rollouts only)."""
+    if "manual_status" not in labels.columns or not labels["manual_status"].isin(["break", "no_break"]).any():
+        return {}
+    out = {}
+    for g in list(games) + ["all"]:
+        d = labels if g == "all" else labels[labels.game == g]
+        d = d[d["manual_status"].isin(["break", "no_break"])]
+        n_unsure = int((labels if g == "all" else labels[labels.game == g])["manual_status"].eq("unsure").sum())
+        hb = pd.to_numeric(d["manual_break"], errors="coerce").where(d["manual_status"].eq("break"))
+        row = {"n_reviewed": int(len(d)), "n_unsure": n_unsure, "n_hand_broken": int(hb.notna().sum())}
+        for src in ("ctrl", "object"):
+            col = LABEL_SOURCES[src]
+            if col not in d.columns:
+                continue
+            ab = pd.to_numeric(d[col], errors="coerce")
+            both = hb.notna() & ab.notna()
+            diff = (hb - ab)[both]
+            r = {"n_auto_broken": int(ab.notna().sum()), "n_both_broken": int(both.sum()),
+                 "frac_agree_broken_or_not": float((hb.notna() == ab.notna()).mean()) if len(d) else float("nan"),
+                 "median_hand_minus_auto": q(diff, 50), "median_abs_diff": q(diff.abs(), 50),
+                 "frac_within_10_steps": float((diff.abs() <= 10).mean()) if both.any() else float("nan")}
+            if both.sum() >= 4:
+                rho, p = stats.spearmanr(hb[both], ab[both])
+                r.update({"spearman_rho": float(rho), "spearman_p": float(p)})
+            row[src] = r
+        out[g] = row
+    return out
 
 
 # ============================================================================================ RQ2 machinery
@@ -388,6 +428,7 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
     ax = axes[0]
     br = L_primary.dropna(subset=["break_step"])
     rng = np.random.default_rng(0)
+    missed = {}
     for i, m in enumerate(metric_names):
         s = br[br.metric == m]
         v = s["lead"].dropna().values
@@ -400,15 +441,18 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
             ax.scatter(i + rng.uniform(-0.2, 0.2, vg.size), vg, s=5, color=GAME_COLORS.get(g, "k"), alpha=0.7,
                        lw=0, label=g if i == 0 else None)
         miss = s["cross_step"].isna().mean() if len(s) else np.nan
-        if np.isfinite(miss) and miss > 0:
-            ax.text(i, 1.02, f"{miss:.0%}\nmissed", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
-                    fontsize=5)
+        missed[m] = miss
     ax.axhline(0, color="k", lw=0.6)
+    for i, m in enumerate(metric_names):
+        if np.isfinite(missed[m]) and missed[m] > 0:
+            ax.text(i, 0.015, f"{missed[m]:.0%}\nnever", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+                    fontsize=4.8, color="0.25", bbox=dict(fc="white", ec="none", alpha=0.8, pad=0.4))
     ax.set_xticks(range(len(metric_names)), [METRIC_LABELS[m] for m in metric_names], rotation=40, ha="right",
                   fontsize=6.5)
     ax.set_ylabel("lead time (steps before break)")
-    ax.legend(fontsize=5.5, loc="upper right", markerscale=2, framealpha=0.9)
-    ax.set_title("(a) lead time", fontsize=8, loc="left", pad=14)
+    ax.legend(fontsize=5.5, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(games), markerscale=2,
+              frameon=False, handletextpad=0.2, columnspacing=0.8)
+    ax.set_title("(a) lead time", fontsize=8, loc="left", pad=16)
 
     ax = axes[1]
     for m in metric_names:
@@ -437,7 +481,7 @@ def fig3_leads(games, L_primary, sweep, auc, calib, summary):
     ax.set_yticks(range(len(names)), [METRIC_LABELS[m] for m in names], fontsize=6.5)
     ax.invert_yaxis()
     ax.set_xlim(0.3, 1.0)
-    ax.set_xlabel("AUROC (post- vs pre-break)")
+    ax.set_xlabel("AUROC (post-break vs all other frames)")
     ax.set_title("(c) separability", fontsize=8, loc="left")
     fig.tight_layout()
     savefig(fig, "fig3_lead_times")
@@ -471,6 +515,24 @@ def figS1_flicker(games, metrics, summary):
     fig.tight_layout()
     savefig(fig, "figS1_temporal_spectrum")
     plt.close(fig)
+
+
+def quantization_floor(games, spectra, summary):
+    """8-bit quantisation noise floor of the luminance periodogram vs the measured mean P(r).
+
+    Each RGB channel is quantised with step Delta = 1/255; modelled as independent uniform errors of variance Delta^2/12,
+    the luminance Y = 0.299R + 0.587G + 0.114B carries noise of variance (0.299^2 + 0.587^2 + 0.114^2) Delta^2/12. That
+    noise is white, so (with the toolkit's window normalisation) its expected periodogram is that variance in every bin.
+    If P(r) stays far above it, the measured high-band losses are not quantisation artefacts."""
+    var_y = (0.299 ** 2 + 0.587 ** 2 + 0.114 ** 2) * (1 / 255) ** 2 / 12
+    out = {"floor": var_y}
+    for g in games:
+        sp = spectra[g]
+        Pr, Pg = sp["P_real_t"][4:].mean(0), sp["P_gen_t"][4:].mean(0)
+        out[g] = {"min_P_real": float(Pr[1:].min()), "min_P_gen": float(Pg[1:].min()),
+                  "P_real_r32": float(Pr[32]), "P_gen_r32": float(Pg[32]),
+                  "min_ratio_real": float(Pr[1:].min() / var_y), "min_ratio_gen": float(Pg[1:].min() / var_y)}
+    summary["supp"]["quantization_floor"] = out
 
 
 def figS2_peaks(games, spectra, summary):
@@ -571,6 +633,8 @@ def main():
     for src in LABEL_SOURCES:
         if LABEL_SOURCES[src] not in labels.columns:
             continue
+        if src == "manual" and not labels.get("manual_status", pd.Series(dtype=object)).isin(["break", "no_break"]).any():
+            continue
         lab_s = effective_break(labels, src)
         for (cal, thr), C in crosses.items():
             Ls = attach_breaks(C, lab_s).assign(label=src, calibration=cal, threshold=thr)
@@ -586,6 +650,13 @@ def main():
     auc = auroc_table(err, lab, RQ2_METRICS)
     auc.to_csv(RES / "auroc.csv", index=False)
     summary["rq2"]["auroc"] = {g: auc[auc.game == g].set_index("metric")["auroc"].round(4).to_dict() for g in games}
+    if "manual" in summary["rq2"]:
+        lab_m = effective_break(labels, "manual")
+        auc_m = auroc_table(err.merge(lab_m[["game", "seq"]], on=["game", "seq"]), lab_m, RQ2_METRICS)
+        auc_m.to_csv(RES / "auroc_manual.csv", index=False)
+        summary["rq2"]["auroc_manual"] = {g: auc_m[auc_m.game == g].set_index("metric")["auroc"].round(4).to_dict()
+                                          for g in games if (auc_m.game == g).any()}
+        summary["rq2"]["manual_agreement"] = manual_agreement(labels, games)
     summary["rq2"]["primary_by_game"] = {
         g: {m: q(L_primary[(L_primary.game == g) & (L_primary.metric == m)]["lead"], 50) for m in RQ2_METRICS}
         for g in games}
@@ -594,6 +665,7 @@ def main():
     # ---------------------------------------------------------------- supplementary
     figS1_flicker(games, metrics, summary)
     figS2_peaks(games, spectra, summary)
+    quantization_floor(games, spectra, summary)
     (RES / "summary_core.json").write_text(json.dumps(summary, indent=1, default=float))
     print(f"primary label={primary}, calibration={calib}")
     print(json.dumps(summary["rq2"][primary][calib][str(thr0)], indent=1, default=float)[:2500])

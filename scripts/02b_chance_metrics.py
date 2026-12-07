@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 from spectral_forensics.metrics import METRIC_COLUMNS, paired_metrics  # noqa: E402
 from spectral_forensics.tracking import track  # noqa: E402
 
-GAMES = ["Breakout", "Pong", "Boxing"]
+GAMES = ["Breakout", "Pong", "Boxing", "Freeway"]
 OFFSETS = (1, 7)
 
 

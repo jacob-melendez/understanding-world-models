@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-GAMES = ["Breakout", "Pong", "Boxing"]
+GAMES = ["Breakout", "Pong", "Boxing", "Freeway"]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DIAMOND_SRC = REPO_ROOT / "third_party" / "diamond" / "src"

@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from spectral_forensics.early_warning import auto_break  # noqa: E402
 from spectral_forensics.spectra import to_luma  # noqa: E402
 
-GAMES = ["Breakout", "Pong", "Boxing"]
+GAMES = ["Breakout", "Pong", "Boxing", "Freeway"]
 TILE, GAP, LABEL_H = 64, 2, 12
 
 

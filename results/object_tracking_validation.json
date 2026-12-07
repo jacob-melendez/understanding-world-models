@@ -300,18 +300,18 @@
     },
     "gen_miss_audit": {
       "white_boxer": {
-        "n_missing_in_gen": 2827,
+        "n_missing_in_gen": 3042,
         "n_real_present": 10000,
         "loose_found_within_d": 0,
-        "loose_found_elsewhere": 365,
+        "loose_found_elsewhere": 770,
         "frac_of_misses_within_d": 0.0
       },
       "black_boxer": {
-        "n_missing_in_gen": 8078,
+        "n_missing_in_gen": 7511,
         "n_real_present": 10000,
         "loose_found_within_d": 2,
-        "loose_found_elsewhere": 26,
-        "frac_of_misses_within_d": 0.0002475860361475613
+        "loose_found_elsewhere": 38,
+        "frac_of_misses_within_d": 0.00026627612834509385
       }
     },
     "breaks": {
@@ -327,21 +327,21 @@
         "n_seq": 20,
         "median": 18.5,
         "q25": 11.75,
-        "q75": 27.0
+        "q75": 27.25
       },
       "d6": {
         "n_break": 20,
         "n_seq": 20,
         "median": 22.5,
         "q25": 14.5,
-        "q75": 29.25
+        "q75": 32.5
       },
       "d8": {
         "n_break": 20,
         "n_seq": 20,
-        "median": 28.5,
+        "median": 36.0,
         "q25": 16.5,
-        "q75": 46.75
+        "q75": 64.75
       },
       "acq_d3": {
         "n_break": 20,
@@ -361,11 +361,98 @@
       "acq_d8": {
         "n_break": 20,
         "n_seq": 20,
-        "median": 28.5
+        "median": 36.0
       },
       "trigger_objects_d4": {
         "black_boxer": 16,
         "white_boxer": 4
+      }
+    }
+  },
+  "Freeway": {
+    "real_validation": {
+      "chicken": {
+        "raw_detection_rate": 0.9879,
+        "detection_rate_excl_legit": 1.0,
+        "n_absence_runs": 121,
+        "n_unexplained_runs": 0,
+        "unexplained_frames": 0,
+        "step_disp_median": 1.157515916543195,
+        "step_disp_p99": 34.378135349809874,
+        "step_disp_max": 51.35168763024981,
+        "frac_steps_disp_gt8": 0.016533169028547956
+      }
+    },
+    "early_error_px": {
+      "chicken": {
+        "n": 220,
+        "p50": 0.00509088557061102,
+        "p90": 0.025508000574503864,
+        "p99": 0.23137137824773515,
+        "frac_gt4": 0.0,
+        "frac_missing_in_gen_given_real": 0.0
+      }
+    },
+    "gen_miss_audit": {
+      "chicken": {
+        "n_missing_in_gen": 1845,
+        "n_real_present": 9879,
+        "loose_found_within_d": 270,
+        "loose_found_elsewhere": 1575,
+        "frac_of_misses_within_d": 0.14634146341463414
+      }
+    },
+    "breaks": {
+      "d3": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 105.5,
+        "q25": 63.75,
+        "q75": 274.25
+      },
+      "d4": {
+        "n_break": 19,
+        "n_seq": 20,
+        "median": 249.0,
+        "q25": 66.0,
+        "q75": 277.5
+      },
+      "d6": {
+        "n_break": 18,
+        "n_seq": 20,
+        "median": 254.5,
+        "q25": 90.25,
+        "q75": 279.5
+      },
+      "d8": {
+        "n_break": 18,
+        "n_seq": 20,
+        "median": 255.0,
+        "q25": 90.5,
+        "q75": 280.5
+      },
+      "acq_d3": {
+        "n_break": 20,
+        "n_seq": 20,
+        "median": 105.5
+      },
+      "acq_d4": {
+        "n_break": 19,
+        "n_seq": 20,
+        "median": 249.0
+      },
+      "acq_d6": {
+        "n_break": 18,
+        "n_seq": 20,
+        "median": 254.5
+      },
+      "acq_d8": {
+        "n_break": 18,
+        "n_seq": 20,
+        "median": 255.0
+      },
+      "trigger_objects_d4": {
+        "chicken": 19
       }
     }
   }

@@ -20,7 +20,7 @@ from spectral_forensics.tracking import object_break
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
-CONTROLLED = {"Breakout": ["paddle"], "Pong": ["agent_paddle"], "Boxing": ["white_boxer"]}
+CONTROLLED = {"Breakout": ["paddle"], "Pong": ["agent_paddle"], "Boxing": ["white_boxer"], "Freeway": ["chicken"]}
 DS = {"ctrl_break": 4.0, "ctrl_break_d3": 3.0, "ctrl_break_d6": 6.0, "ctrl_break_d8": 8.0}
 
 

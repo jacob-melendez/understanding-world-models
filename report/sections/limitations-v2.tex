@@ -1,0 +1,90 @@
+% owner: integrator
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{itemize}
+\item \textbf{Scale.} Four games, 20 rollouts each, one world model (DIAMOND's released Atari-100k checkpoints), run on a CPU.
+Only 4 Breakout and 7 Pong rollouts have a controlled-object break, so their per-game RQ2 results are descriptive rather than
+significant, and the pooled tests are dominated by Boxing and Freeway. DIAMOND's CPU generation is not bit-for-bit
+reproducible: some generated sequences diverged between two runs after a few to a few hundred steps, so every result here is computed from one
+fixed set of rollouts (the one that was hand-labelled).
+\item \textbf{Break labels.} The proposal's label (SSIM $<0.5$ for 10 steps) fired in none of the rollouts, because DIAMOND's
+frames stay structurally similar to the real ones even after the game state has diverged. The object-tracking labels that
+replaced it depend on hand-set colour masks, a 4\,px distance and a 10-step persistence. Hand labels agree closely with the all-object tracker
+label (and, in Freeway, with the chicken label; Section~\ref{sec:rq2}), but they come from a single labeller, so we cannot estimate the agreement between labellers.
+\item \textbf{Stochastic events.} Ball serves and the Boxing opponent's moves cannot be predicted from four context frames, and
+they put a floor of about 6--19 steps (median all-object break) on the open-loop horizon. They also make the absolute RQ2 lead
+times in Breakout and Pong reflect when the trajectories first diverged rather than how far ahead a metric saw the paddle
+failure. We therefore rely on the paired comparison with MSE. In Breakout, life losses (DIAMOND is trained with
+\texttt{done\_on\_life\_loss}) could add further breaks; they coincide with only 1 of 17 all-object breaks.
+\item \textbf{Spectral estimates.} The Hann window suppresses the frame borders, so a failure confined to the edge (e.g.\ the
+Breakout side walls or the score) is nearly invisible to every spectral metric. On near-blank frames $P(r)$ is close to
+zero and $D(t)$ grows with $|\log\epsilon|$; this inflates drift in late Boxing frames, where the boxers have faded. The
+band edges ($r=6$ and $16$) are fixed and were not tuned.
+\item \textbf{Calibration.} The chance level is estimated from 40 real-vs-real pairs per game at the same step. It assumes that
+unrelated real episodes are a fair stand-in for ``as wrong as a realistic frame can be'', which is less true early on, when
+all episodes start from similar screens. It also makes the RQ1 departure order depend on each game's own statistics: in Freeway, where traffic is
+identical across episodes, the low-band chance level is so small that the low band departs first.
+\item \textbf{RQ3.} The zero-phase correction made rollouts worse, so we could not show that spectral information helps
+\emph{inside} the loop. We tested one filter family and one reference spectrum, on 10 sequences per game (Breakout, Pong and
+Boxing; Section~\ref{sec:rq3}). With $n=10$ the paired tests can detect only large effects, and Pong's controlled-object breaks
+turned out to depend on the sampler's noise, so its RQ3 horizon comparison is noisy.
+\item \textbf{Freeway's early warning.} In Freeway MSE never reaches the warning threshold, so the paired test counts drift as
+earlier in every broken rollout. Drift's Freeway warning is generic (it also fires in the one rollout that never breaks), so the
+pooled RQ2 percentages overstate the chicken-specific warning; the per-game table is the fair summary.
+\item \textbf{Aliasing extension.} The wheel experiment uses a small CNN on synthetic 32$\times$32 frames, not a world model
+trained on game play; it shows what an MSE-optimal predictor must do, not what DIAMOND does.
+\end{itemize}
+
+\section{Code and Reproducibility}
+\label{sec:code}
+All code, results and figures are in the repository
+\begin{center}\url{https://github.com/jacob-melendez/understanding-world-models}\end{center}
+The README's
+``Reproduce'' section lists the commands: \texttt{setup\_env.sh} builds the environment (Python 3.11, CPU PyTorch, DIAMOND at
+commit \texttt{5bcd159}), and running \texttt{scripts/00}--\texttt{06} in numeric order regenerates every figure. The RQ1 and
+RQ2 numbers quoted here are written to \texttt{results/summary\_core.json} by \texttt{scripts/04\_figures\_core.py}, which needs
+only the committed \texttt{results/} files.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Viewed through the DFT, DIAMOND's open-loop rollouts fail in a structured way, and the course's signal-processing tools explain
+each part of it (Table~\ref{tab:answers}). Spatially, the spectrum loses energy from the top down: Breakout blurs and Boxing fades,
+while Pong's and Freeway's spectra hold even as their objects drift. The convolution theorem explains the power loss as the effect
+of a mild low-pass filter applied at every step, and the shift theorem explains why misplaced sprites barely register in the
+power spectrum but do register in the phase-sensitive band correlation. Temporally, the rollouts are smoother than real play, not
+more flickery. As an early warning for losing the controlled object, spectral drift beats MSE when the failure is degradation and
+not when it is misplacement, and blind hand labels match the tracker's all-object breaks to a median of 2 steps, so the tracker sees what a person sees;
+the controlled-object label used for RQ2 deliberately fires later than a person's first visible divergence. A zero-phase
+spectral correction inside the loop did not help, because a filter that changes only magnitudes cannot move an object back. The
+aliasing extension showed that a next-frame predictor trained on undersampled periodic motion must learn the folded motion, and
+that motion blur only attenuates it, by $|\mathrm{sinc}|$. Overall, power-spectrum and phase-sensitive metrics are complementary
+diagnostics for world-model rollouts.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{\textbf{Answers at a glance.}}
+\label{tab:answers}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.23\linewidth}@{}}
+\toprule
+Question & Answer & Course concepts behind it \\
+\midrule
+RQ1: where do rollouts fail spectrally? (\S\ref{sec:rq1}) & Power: Breakout loses mid/high-band power (blur), Boxing loses
+power in every band (fading); Pong and Freeway stay close. Correlation: the high band departs first and the low band last in
+Pong and Boxing; all bands go together at Breakout's serve; Freeway is reversed because its traffic is identical across
+episodes. Generated video is temporally smoother than real play. & Windowed DFT and PSD, convolution theorem ($|H(r)|^{2t}$),
+band-pass filtering and correlation, temporal DFT \\
+RQ2: is spectral drift an early warning? (\S\ref{sec:rq2}) & Yes for degradation (Boxing, $p<10^{-3}$; Breakout 4 of 4 by timing only, too few for significance and with lower AUROC
+than MSE), no for misplacement (Pong). In Freeway MSE never warns at the primary threshold ($\theta=0.5$), while drift gives an early, generic warning. & Shift theorem, Parseval, band-pass
+correlation \\
+RQ3: can a filter help? (\S\ref{sec:rq3}) & No. A zero-phase spectral equaliser in the loop gave no significant change in when the
+controlled object was lost ($p\ge0.63$) and made every pixel-level measure worse. & Zero-phase filters, convolution theorem, ringing of sharp
+frequency-domain edges \\
+Extension (\S\ref{sec:extension}) & A learned predictor reproduces the wagon-wheel fold exactly. Motion blur attenuates the
+aliased motion by $|\mathrm{sinc}|$ but cannot unfold it. & Sampling theorem, aliasing, box filter as an imperfect
+anti-aliasing filter \\
+\bottomrule
+\end{tabularx}
+\end{table}

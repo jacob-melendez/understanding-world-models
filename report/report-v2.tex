@@ -1,0 +1,59 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[section]{placeins}
+\usepackage{subcaption}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\graphicspath{{../figures/}}
+
+\title{Spectral Forensics of World-Model Rollouts}
+\author{Jacob Melendez\\EE 102A Final Project}
+\date{December 7, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+World models generate video by feeding their own predictions back as input, so their errors compound and long rollouts drift
+away from reality. We treat these rollouts as sampled 2D signals and use the tools of the course, the windowed DFT, power
+spectral density, band-pass filtering, correlation, and the shift and convolution theorems, to locate the drift in frequency.
+We ran DIAMOND, a diffusion world model, and the real Atari emulator on the same action sequences, producing 80 paired
+500-step videos (Breakout, Pong, Boxing and Freeway, 20 each), and computed for every step the radial power spectrum, a
+spectral drift $D(t)$, band-limited correlations and a temporal flicker index. \textbf{RQ1:} where the model visibly fails, it
+fails from the top of the spectrum down: Breakout blurs, Boxing fades, and in Pong and Boxing the high band ($r\ge16$)
+decorrelates before the low band (median step 9 vs.\ 26 and 10.5 vs.\ 19.5). The generated video is also temporally smoother
+than real play. Once trajectories diverge, MSE and SSIM settle at or below the error between two unrelated real episodes,
+whereas spectral drift rises above it when the failure is blur or fading. \textbf{RQ2:} against an object-tracking label for
+losing the controlled object (the same tracker's all-object breaks match blind hand labels to a median of 2 steps), drift warns before MSE when the failure is degradation (Boxing: 85\%
+of rollouts, $p<10^{-3}$; Breakout: all four) but not when it is misplacement (Pong), exactly as the shift theorem predicts: a
+moved sprite leaves its own power unchanged. \textbf{RQ3:} a zero-phase filter that pushes each generated frame's spectrum back
+toward real statistics did not significantly change when the controlled object was lost (paired Wilcoxon $p\ge0.63$ in all
+three games tested) and made every pixel-level measure worse, because
+magnitude cannot correct position. \textbf{Extension:} a CNN trained on an undersampled rotating wheel learns the folded
+(wagon-wheel) motion exactly; motion blur, a temporal box filter, attenuates the aliased motion by $|\mathrm{sinc}|$ but cannot
+remove it.
+\end{abstract}
+
+\input{sections/intro-v2}
+\input{sections/background-v2}
+\input{sections/concepts-v2}
+\begingroup\let\FloatBarrier\relax\input{sections/toolkit-v2}\endgroup
+\input{sections/data-v2}
+\input{sections/rq1-v2}
+\input{sections/rq2-v2}
+\input{sections/rq3-v2}
+\input{sections/extension-v2}
+\input{sections/limitations-v2}
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs-v2}
+\end{document}

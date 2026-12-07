@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from spectral_forensics.metrics import METRIC_COLUMNS, mean_spectra, paired_metrics  # noqa: E402
 
-GAMES = ["Breakout", "Pong", "Boxing"]
+GAMES = ["Breakout", "Pong", "Boxing", "Freeway"]
 
 
 def load_game(rollouts: Path, game: str, manifest: Path | None = None):

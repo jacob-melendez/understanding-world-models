@@ -327,7 +327,8 @@ def plot(game: str, out_name: str | None = None, met=None, brk=None, gdf=None, T
     if gdf is None and (RESULTS / f"correction_gain_{g}.csv").exists():
         gdf = pd.read_csv(RESULTS / f"correction_gain_{g}.csv")
     T = T or int(met.t.max()) + 1
-    colors = {"none": "#4C72B0", "spectral": "#DD8452"}
+    from spectral_forensics.plotting import COLORS
+    colors = {c: COLORS[c] for c in ("none", "spectral")}  # shared with fig5_correction_horizons
 
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.4))
     for ax, metric, lab in [(axes[0], "drift", "spectral drift $D(t)$"), (axes[1], "mse", "pixel MSE")]:
@@ -349,10 +350,10 @@ def plot(game: str, out_name: str | None = None, met=None, brk=None, gdf=None, T
     all_censored = bool(cens.to_numpy().all())
     if all_censored:  # break step carries no information: show paired mean SSIM over t in [4, T) instead
         b = met[met.t >= 4].groupby(["seq", "condition"])["ssim"].mean().unstack("condition")
-        ylab, ttl = "mean SSIM, $t\\in[4,T)$", f"(b) no auto break in any run (all censored at T={T});\npaired mean SSIM"
+        ylab, ttl = "mean SSIM, $t\\in[4,T)$", f"(b) no SSIM<0.5 break in any run (all censored at T={T});\npaired mean SSIM"
     else:
         b = piv.fillna(T)
-        ylab, ttl = "auto break step", "(b) paired break steps (▲ = censored at T)"
+        ylab, ttl = "SSIM<0.5 break step", "(b) paired SSIM<0.5 break steps (▲ = censored at T)"
     for s in b.index:
         d = b.loc[s, "spectral"] - b.loc[s, "none"]
         c = "#2a9d47" if d > 0 else ("#c03030" if d < 0 else "0.5")

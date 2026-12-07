@@ -1,0 +1,171 @@
+% owner: integrator
+\section{RQ1: Where Do Rollouts Fail Spectrally?}
+\label{sec:rq1}
+
+\noindent\textbf{Answer.} Where the model fails visibly, the spectrum fails from the top down. In \emph{power}, Breakout loses
+mid- and high-band energy with its low band unchanged (blur), Boxing loses energy in every band as the boxers fade, and Pong's
+and Freeway's spectra stay close to the real ones. In \emph{correlation} with the real frame, the high band ($r\ge16$) departs
+first and the low band ($1\le r<6$) last in Pong and Boxing; in Breakout most rollouts lose all bands at once when the serve
+diverges; in Freeway the order is reversed, for a reason the chance calibration explains. In time, the generated video is smoother
+than real play, not more flickery. Once trajectories diverge, MSE and SSIM settle at or below the chance level, whereas spectral
+drift rises above it when the failure is blur or fading (Breakout, Boxing) but not when it is a displaced object (Pong), as the
+shift theorem predicts.
+
+\paragraph{Calibration.}
+To compare metrics that live on different scales, we express each one as an error $e_m(t)\ge0$: MSE, $1-\mathrm{SSIM}$,
+$D(t)$, $1-\rho_b$ for band $b$, $|\log_2(E_b^{\text{gen}}/E_b^{\text{real}})|$ for the band share $E_b$ of Section~\ref{sec:toolkit}, and the absolute flicker difference.
+We divide each error by its \emph{chance level} $c_m(t)$, the median of the same error between real frames of two
+\emph{different} episodes at the same step (40 real-vs-real pairs per game, 21-step rolling median). The normalised error
+$u_m(t)=e_m(t)/c_m(t)$ is 0 for a perfect rollout and 1 for a rollout no closer to the truth than an unrelated, realistic frame
+of the same game.
+
+\paragraph{Statistical vocabulary.} A metric \emph{departs} from the real video (RQ1), or \emph{warns} (RQ2), at the first step
+$t\ge4$ at which $u_m(t)>\theta$ for 5 consecutive steps, with $\theta=0.5$ (half the chance level). To compare two such steps
+across rollouts we use the \emph{Wilcoxon signed-rank test}, a distribution-free counterpart of the paired $t$-test: it ranks the
+absolute paired differences and asks whether the ranks of the positive and the negative differences are out of balance. It is
+two-sided in RQ1 and one-sided (metric earlier than MSE) in RQ2. The \emph{AUROC} (area under the receiver-operating-characteristic
+curve) measures, without fixing a threshold, how well a per-frame error separates post-break frames from all other frames: it is
+the probability that a randomly chosen post-break frame has the larger error (ties count one half), so 0.5 is chance and 1 is
+perfect separation. IQR is the interquartile range (25th to 75th percentile).
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig1_drift_vs_horizon.pdf}
+\caption{\textbf{Spectral drift against horizon.} Top: $\log_{10}$ ratio of the mean generated to the mean real radial spectrum
+at seven horizons (shading marks the low, mid and high bands). Bottom: errors normalised by their real-vs-real chance level
+(median and IQR over 20 rollouts, log scale). Dotted: the warning threshold $\theta=0.5$; dashed grey: chance; dashed black:
+median controlled-object break.}
+\label{fig:drift}
+\end{figure}
+
+\paragraph{The spectrum loses energy from the top down.}
+Figure~\ref{fig:drift} (top) shows the ratio of the mean generated to the mean real radial spectrum at several horizons.
+In \textbf{Breakout} the low band is unchanged at $t=499$ (mean $\log_{10}$ ratio $-0.00$), while the mid and high bands
+have lost energy ($-0.14$ and $-0.19$, i.e.\ 28\% and 35\% less power). Over the last 50 steps the high-band share $E_\text{high}^{\text{gen}}$ is $2^{-0.68}=0.62$ times
+$E_\text{high}^{\text{real}}$, and the mid-band share is $2^{-0.53}=0.69$ times its real value. This is the
+signature of blurring. The first generated frame ($t=4$) already lacks high-band power ($-0.22$); the deficit disappears by
+$t=25$ and then regrows, together with the mid band, from $t=50$ onward. In \textbf{Boxing} the loss is
+much larger and reaches every band ($-1.33$, $-1.59$ and $-1.60$ for low, mid and high at $t=499$): the generated boxers fade
+until the ring is nearly empty. Because the static ring dominates the low band, the low band's \emph{share} rises
+while the mid and high shares collapse (median over the last 50 steps of the per-frame $\log_2$ share ratio: $+0.32$, $-3.11$ and
+$-2.43$; Fig.~\ref{fig:bandmap}, bottom). These are a different statistic from the $\log_{10}$ ratios of mean spectra above: a
+share weights each radius by its power, and a median of per-frame ratios differs from a ratio of means when the fade is uneven
+across frames and rollouts. In
+\textbf{Pong} the spectrum is the most stable. The low band stays within $\pm0.01$ in $\log_{10}$ at every horizon shown and the mid band within $\pm0.04$; only the
+high band moves, swinging between over-representation ($+0.15$ at $t=25$, $+0.17$ at $t=100$) and under-representation
+($-0.16$ at $t=50$, $-0.22$ at $t=300$, $-0.11$ at $t=499$) as slightly misplaced or missing sprites add or remove edge energy. \textbf{Freeway} is the best-modelled game: every band
+stays within $\pm0.05$ in $\log_{10}$ at every horizon shown ($-0.02$, $-0.02$ and $+0.02$ at $t=499$). Its traffic is
+deterministic and visible in the context frames, so the model reproduces it, and its failures (a chicken a few pixels off)
+are too small to register in $P(r)$.
+None of these losses is a quantisation artefact. Averaged over $t\ge4$, the mean spectra stay at least 75 times ($19$\,dB)
+above the 8-bit quantisation floor of Section~\ref{sec:background} at every radius in every game (minimum ratio 102 for real
+and 75 for generated frames, both in Pong's high band), and at $t=499$, where the losses above are quoted, the generated spectra
+are still about 38 times ($16$\,dB) above it at the lowest point (Boxing, $r=32$).
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig2_band_corr_map.pdf}
+\caption{\textbf{Band $\times$ horizon.} Top: median band-limited correlation between generated and real frames in 10-step bins.
+Bottom: $\log_2(E_b^{\text{gen}}/E_b^{\text{real}})$, where $E_b$ is band $b$'s share of the non-DC radial spectrum
+$\sum_{r=1}^{32}P(r)$ (median and IQR).}
+\label{fig:bandmap}
+\end{figure}
+
+\paragraph{Which band departs first.}
+For each rollout we take the step at which each band's correlation error first exceeds half its chance level for 5 steps (the
+same rule as RQ2). In Pong and Boxing the high band departs first: median step 9 vs.\ 26 for the low band in Pong (high
+first in 75\% of rollouts, low first in 5\%; Wilcoxon $p=0.004$), and 10.5 vs.\ 19.5 in Boxing (high first in 90\%, low first
+in none; $p=0.0002$). The mid band falls in between in both games (10 and 12.5). In Breakout the high band departs first in
+3 of 20 rollouts and the low band never does, but 14 of 20 rollouts lose all bands at the same step when the serve diverges, and
+3 never depart (median over the 17 that do: 37 for high, 63 for low and mid; $p=0.11$). The band$\times$horizon maps in Fig.~\ref{fig:bandmap} make the ordering visible: correlation is
+lost from the top band downward in Pong and Boxing. This matches the finding of \citet{li2026freqforcing} for video
+diffusion models. \textbf{Freeway} reverses the order: the low band departs first in all 20 rollouts (median step 252.5,
+close to the chicken breaks of Section~\ref{sec:data}), while the mid and high bands depart in only 2 and 3 rollouts
+($p<10^{-4}$). The reason is the chance calibration. Freeway's traffic is the same in every episode, so two unrelated real
+episodes agree almost perfectly at large scales, and the chance level of the low-band error is tiny; a misplaced chicken alone
+exceeds half of it. Departure is measured relative to how much each band varies between real episodes, which is the right
+yardstick for ``as wrong as a realistic frame'', but it means the ordering depends on the game's own statistics.
+Two course results bear on this ordering. (i)~\emph{Attenuation.} Suppose each autoregressive step acted as an LTI low-pass filter
+with frequency response $H(r)$. Then $t$ steps form a cascade $h*h*\cdots*h$ whose frequency response, by the convolution theorem,
+is $H(r)^t$, and the power spectrum is multiplied by $|H(r)|^{2t}$: $\log P$ falls by $2t\log(1/|H(r)|)$, fastest where $|H|$ is
+smallest, at high $r$. This explains the top-down \emph{power} loss (Fig.~\ref{fig:drift}, top). By Eq.~\eqref{eq:rhophase},
+however, a zero-phase gain that is nearly constant within a band leaves $\rho_b$ unchanged, because correlation is scale-invariant.
+So attenuation decorrelates a band only when the lost detail is replaced by independent content, such as sampler noise. The model
+is also only qualitative: it predicts a log power loss that grows linearly in $t$, whereas the Breakout high-band loss grows
+sublinearly ($-0.11$ at $t=100$, $-0.19$ at $t=499$) and Boxing's loss is largely broadband. (ii)~\emph{Misplacement.} By
+Eq.~\eqref{eq:rhoshift}, a content shift $\mathbf d$ makes $\rho_b$ a power-weighted mean of $\cos(2\pi\mathbf k\cdot\mathbf d/N)$:
+a one-pixel shift of a $1/f^2$ image leaves $\rho_\text{low}\approx0.98$ but drops $\rho_\text{high}$ to about $0.1$, with no
+loss of power at all. The power spectrum tells the two mechanisms apart: attenuation lowers the high-band $P(r)$, misplacement
+leaves it essentially unchanged. In Pong, where the high-band power swings around its real value, the early high-band
+decorrelation is therefore mainly positional; in Breakout and Boxing, where the high-band power falls, attenuation contributes too.
+
+\paragraph{Spectral drift exceeds chance; pixel metrics saturate at it.}
+The bottom row of Fig.~\ref{fig:drift} shows the normalised errors. Once the generated and real trajectories decorrelate,
+MSE and SSIM settle \emph{at or below} the chance level. For $t\ge100$ the median $u$ is 0.75, 0.72 and 0.89 for MSE and
+0.48, 0.61 and 1.02 for SSIM (Breakout, Pong, Boxing). This is expected: a wrong but realistic frame is exactly as far from
+the truth as an unrelated real frame, so pixel metrics can no longer tell ``diverged'' from ``degraded''. Spectral drift
+behaves differently. Its median $u$ for $t\ge100$ is 1.48 in Breakout and 7.2 in Boxing, above chance at 99\% and 100\% of
+those steps. The generated frames are spectrally \emph{less realistic} than a typical unrelated real frame of the same game, because
+the model removes detail that real frames have. Pong is again the exception ($u=0.82$): its failures are positional, and by the shift theorem a
+displaced sprite leaves its own power unchanged and alters only its interference with the rest of the frame, which largely
+cancels in the ring average of $P(r)$ (Eq.~\eqref{eq:spriteshift}). In Freeway all three stay well below chance (median $u$
+of 0.26, 0.24 and 0.70 for MSE, SSIM and drift): the generated video remains close to the real one throughout.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/figS1_temporal_spectrum.pdf}
+\caption{\textbf{Temporal spectrum.} Flicker index: fraction of the temporal energy, summed over pixels, above $f_s/4$ in a
+causal 32-step Hann window (median and IQR; undefined for $t<31$).}
+\label{fig:flicker}
+\end{figure}
+
+\paragraph{Temporal spectrum: smoothing, not flicker.}
+The temporal flicker index, the fraction of the frame's temporal energy (summed over all pixels, non-DC, causal 32-step Hann
+window) that lies above $f_s/4$, is \emph{lower} for generated than
+for real video (Fig.~\ref{fig:flicker}). Medians are 0.240 vs.\ 0.247 in Breakout, 0.253 vs.\ 0.276 in Pong, 0.149 vs.\ 0.223
+in Boxing and 0.138 vs.\ 0.142 in Freeway. The generated video has the lower index in 19, 19, 20 and 17 of 20 rollouts
+(Wilcoxon $p<0.001$ in every game). DIAMOND's rollouts are
+therefore temporally low-passed as well: motion is smoothed rather than jittered, and the dominant temporal artefact is
+disappearance (Boxing) rather than flicker.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.7\linewidth]{../figures/figS2_upsampling_peaks.pdf}
+\caption{\textbf{Upsampling check.} Mean 2D log power spectra of real and generated frames ($t\ge4$, all rollouts) and their
+difference, with local maxima flagged by \texttt{find\_periodic\_peaks} (circles).}
+\label{fig:peaks}
+\end{figure}
+
+\paragraph{No upsampling peaks.}
+The generated spectra show none of the periodic grid peaks that upsampling layers can leave in generated
+images~\citep{durall2020watch}. Upsampling by 2 first inserts zeros, $x_u[n]=x[n/2]$ for even $n$ and $0$ otherwise, so
+$X_u(e^{j\omega})=X(e^{j2\omega})$: the spectrum is compressed by 2 and an \emph{image} of the baseband (imaging, the dual of
+aliasing) appears centred on $\omega=\pi$, i.e.\ at $k=N/2$ on each axis; each further stage halves the spacing of the images. DIAMOND's denoiser upsamples in three stages ($8\to16\to32\to64$), so
+the images of DC would fall wherever $k_y$ and $k_x$ are both multiples of $N/8=8$ bins (other than DC itself). The
+interpolation filter that follows must remove them. A stride-2 transposed convolution is zero insertion followed by a learned
+kernel that need not have a null at $\omega=\pi$, so the images of the strong DC and low-frequency content can survive as peaks.
+DIAMOND's U-Net instead upsamples by nearest-neighbour interpolation followed by a convolution. Nearest-neighbour doubling is zero
+insertion followed by the two-tap box $h=[1,1]$, whose frequency response
+\begin{equation}
+  H(e^{j\omega})=1+e^{-j\omega}=2\cos(\omega/2)\,e^{-j\omega/2}
+\end{equation}
+has an exact zero at $\omega=\pi$; three stages give
+\begin{equation}
+  H(e^{j\omega})H(e^{j2\omega})H(e^{j4\omega})=\sum_{n=0}^{7}e^{-j\omega n}=8\cos\tfrac{\omega}{2}\cos\omega\cos 2\omega\,e^{-j7\omega/2},
+\end{equation}
+an 8-tap box with zeros at every nonzero multiple of $\pi/4$ ($k=8,16,24,32$); because the 2D response is separable, it vanishes
+at every point of the image grid. The
+images of DC therefore fall on nulls and those of nearby low frequencies are strongly attenuated. The mean 2D log spectra (Fig.~\ref{fig:peaks}) show no such grid. In Breakout, Pong and Boxing the generated-minus-real
+difference is negative almost everywhere (mean natural-log difference $-1.28$, $-0.34$ and $-2.35$ below $r=6$, and $-1.28$,
+$-1.17$ and $-2.67$ at $r\ge16$), and the local maxima our detector flags (24, 17 and 17) lie on or near the $k_x=0$ and $k_y=0$
+axes at irregular radii (within one bin, except six peaks two to three bins off the $k_y=0$ axis at $|k_x|\approx20$ in Breakout
+and Pong). They reflect axis-aligned game structure (walls, brick rows, ring ropes) that the model preserves while it loses
+off-axis texture. In Freeway the difference is small and slightly positive ($+0.05$ below $r=6$, $+0.13$ at $r\ge16$), and the
+42 flagged maxima line up along $|k_x|\approx24$, next to the strong $|k_x|\approx21$ lines that the periodic lane-marking dashes
+put into the real spectrum: the model reproduces that pattern with a little extra high-frequency energy. Some flagged maxima do fall on this grid
+($k_y,k_x$ both multiples of 8): none in Breakout, one in Pong and three in Boxing (on the axes at $|\mathbf k|=16$ or $32$), and
+eight in Freeway, six of them on the $|k_x|=24$ line. They sit among the other maxima along these lines, and the remaining grid
+points show no peaks. This is consistent
+with DIAMOND's architecture, whose U-Net upsamples by nearest-neighbour interpolation followed by a convolution rather than by
+transposed convolutions, the remedy recommended by~\citet{durall2020watch}.
+

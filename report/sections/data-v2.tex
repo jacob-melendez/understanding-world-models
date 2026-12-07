@@ -1,0 +1,250 @@
+% owner: S2 (DIAMOND data pipeline)
+\section{Data: Paired DIAMOND Rollouts}
+\label{sec:data}
+
+\paragraph{Models and emulator.}
+We use the pretrained Atari-100k checkpoints of DIAMOND~\cite{alonso2024diamond}
+(Hugging Face repository \texttt{eloialonso/\allowbreak diamond}; code at commit \texttt{5bcd159}) for Breakout, Pong, Boxing and Freeway. Each checkpoint
+contains the diffusion world model (a U-Net denoiser conditioned on the last $n=4$ frames and actions), a
+reward/termination model and an actor-critic policy. The real system is the Arcade Learning Environment
+(\texttt{\{Game\}NoFrameskip-v4}, \texttt{ale-py 0.9.0}, minimal action set) with sticky actions \emph{off}
+(repeat-action probability $0$, unlike the stochastic protocol of~\cite{machado2018revisiting}), so the
+real trajectory is a deterministic function of the seed and the actions. Frames go through DIAMOND's own
+preprocessing: 1--30 random no-ops at reset (drawn from the seeded env RNG), frame skip 4, a max over the last two
+emulator frames (which suppresses sprite flicker), and an \texttt{INTER\_AREA} (box-filter) resize from
+$210\times160$ to $64\times64$ RGB. That resize is a box (area-averaging) low-pass filter followed by downsampling. The box only partly suppresses content
+above the new Nyquist frequency ($|H|=2/\pi$ at $r=32$ and $0.30$ at $r=48$, which folds onto $r=16$;
+Section~\ref{sec:background}), so the frames contain some aliased detail. DIAMOND was trained on frames resized the same way,
+so this aliasing is part of the target statistics. One agent step
+is 4 emulator frames, so the sampling rate in time is $f_s = 1$~step$^{-1}$ = 15~Hz of game time.
+
+\paragraph{Action policy.}
+Actions come from DIAMOND's own actor-critic (an LSTM policy trained inside the world model), sampled from its
+softmax with probability $0.95$ and uniformly at random with probability $\varepsilon = 0.05$, with a NumPy/PyTorch
+RNG seeded per sequence. Sequence $i$ uses environment seed $1000+i$. The policy plays through life losses (no reset
+on a lost life). An episode that terminates before $T$ steps would be discarded and replaced by the next unused seed;
+this never happened (0 of 80 sequences were resampled; \texttt{results/rollout\_manifest.csv}).
+
+\paragraph{Open-loop pairing.}
+Let $x_t$ be the real frame at step $t$ and $a_t$ the action chosen after observing $x_t$, so that $a_t$ produces
+$x_{t+1}$. The generated video $\hat x$ starts from the same context, $\hat x_t = x_t$ for $t<4$, and then runs
+open loop: $\hat x_t \sim p_\theta(\cdot \mid \hat x_{t-4:t-1}, a_{t-4:t-1})$ for $t \ge 4$, using only its own
+previous outputs. This matches how DIAMOND was trained (it predicts $x_{i+4}$ from $x_{i:i+3}$ and $a_{i:i+3}$). We call
+DIAMOND's sampler directly with its Atari imagination settings (3 Euler steps of the EDM probability-flow ODE,
+noise levels $\sigma \in [2\cdot10^{-3}, 5]$ with schedule exponent 7, no stochastic churn), not its \texttt{WorldModelEnv}, which would
+reset on predicted episode ends. The denoiser quantizes its output to 8 bits, and that same 8-bit frame is stored
+and fed back. Rollouts are batched, 10 consecutive sequences per batch, with the PyTorch seed set per batch. The diffusion noise
+is therefore reproducible per batch but not per sequence in isolation.
+Generation on the CPU is also not bit-for-bit deterministic. When we regenerated the rollouts with the same seeds,
+the real frames were identical, but some generated sequences diverged from the earlier run after a few to a few hundred
+steps (mostly in Boxing, plus one Pong sequence visibly; most other sequences agreed to within 0.03\% in MSE). All results in this report are computed from one
+fixed set of stored rollouts (\texttt{data/rollouts/\{game\}/seq\_XX.npz}), the same set that was hand-labelled.
+
+\paragraph{Alignment check.}
+An off-by-one error in the frame or action index would silently corrupt every later comparison, so we test the pairing
+directly (\texttt{scripts/00\_pairing\_check.py}). We ran this check on Breakout, Pong and Boxing, before Freeway was
+added. From two real episodes per game we cut 8 windows of 12 steps
+(starting at $t = 0, 50, 100, 150$, so the frames are not static), roll each out open loop with 3 noise seeds, and
+compare (i) the first generated frame $\hat x_4$ with $x_3$, $x_4$ and $x_5$, and (ii) the mean MSE over steps
+$4$--$11$ under the true actions, actions shifted by $\pm1$ step (what a convention error would look like), and
+uniformly random actions. Table~\ref{tab:pairing} shows that $\hat x_4$ is 21--36$\times$ closer to $x_4$ than to its
+temporal neighbours on Breakout and Pong (5--7$\times$ on Boxing), and that the true actions beat both shifts and
+random actions in every game. We also checked that replaying each stored seed and action sequence in a fresh emulator
+reproduces all 500 stored real frames bit for bit, and that $\hat x_{0:3} = x_{0:3}$ exactly.
+
+\begin{table}[!tbp]
+\centering\small
+\begin{tabular}{lccccccc}
+\toprule
+ & \multicolumn{3}{c}{MSE$(\hat x_4, x_k)$} & \multicolumn{4}{c}{mean MSE, steps 4--11} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-8}
+Game & $k=3$ & $k=4$ & $k=5$ & true & shift $+1$ & shift $-1$ & random \\
+\midrule
+Breakout & $4.3\cdot10^{-4}$ & $\mathbf{1.8\cdot10^{-5}}$ & $3.8\cdot10^{-4}$ & $\mathbf{3.1\cdot10^{-5}}$ & $3.5\cdot10^{-4}$ & $3.5\cdot10^{-4}$ & $5.3\cdot10^{-4}$ \\
+Pong     & $4.7\cdot10^{-4}$ & $\mathbf{1.3\cdot10^{-5}}$ & $4.2\cdot10^{-4}$ & $\mathbf{4.1\cdot10^{-5}}$ & $2.0\cdot10^{-4}$ & $2.6\cdot10^{-4}$ & $3.9\cdot10^{-4}$ \\
+Boxing   & $2.2\cdot10^{-3}$ & $\mathbf{4.1\cdot10^{-4}}$ & $2.8\cdot10^{-3}$ & $\mathbf{2.2\cdot10^{-3}}$ & $3.2\cdot10^{-3}$ & $3.5\cdot10^{-3}$ & $4.3\cdot10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\caption{Pairing check (\texttt{results/pairing\_check.json}): 8 windows $\times$ 3 noise seeds per game. MSE is on
+$[0,1]$-scaled RGB.}
+\label{tab:pairing}
+\end{table}
+
+\paragraph{Dataset.}
+For each game we generate 20 paired sequences of $T=500$ steps (33~s of game time), i.e.\ 496 open-loop predictions
+per sequence and 39{,}680 generated frames over the 80 sequences. On the 4-core CPU container (no GPU) one batched step of 10
+sequences takes about 0.85~s (3 denoiser evaluations), so each game takes about 15~min and the whole dataset about an hour.
+Per-step metrics follow \S\ref{sec:toolkit} (\texttt{results/metrics\_\{game\}.csv}, 10{,}000 rows per game). The
+median MSE over sequences rises from $1.1\cdot10^{-4}$, $1.3\cdot10^{-5}$, $1.2\cdot10^{-5}$ and $4.2\cdot10^{-6}$
+(Breakout, Pong, Boxing, Freeway) at $t=4$ to $3.9\cdot10^{-3}$, $6.0\cdot10^{-4}$, $4.4\cdot10^{-3}$ and $2.2\cdot10^{-4}$
+at $t=499$. Freeway, whose traffic is deterministic, is the easiest game for DIAMOND: its median MSE is the lowest of the
+four at every step $t\ge4$. Figure~\ref{fig:alignment} shows the first 50 steps for the three games of the pairing check. Pong stays visually
+on track, while the Breakout ball and the Boxing poses diverge within 5--30 steps. Later, the Boxing boxers fade out of the generated frames entirely, leaving an empty ring
+(\texttt{figures/contact\_sheets/}). Because these failures remove small, high-contrast sprites, they are
+exactly the kind of loss of high-spatial-frequency content our spectral metrics are designed to see. To see why, model a
+sprite as a box $w$ pixels wide (1D for clarity). Its DFT magnitude is the Dirichlet kernel
+\begin{equation}
+  |S[k]|=\left|\frac{\sin(\pi kw/N)}{\sin(\pi k/N)}\right| ,
+\end{equation}
+whose first null is at $k=N/w$. A ball one pixel or less across has no null below Nyquist: its spectrum stays broad, rolled off
+only gently by its own sub-pixel width and by the resize's box filter. A boxer about 10 pixels across has its main lobe below
+$k\approx6$, the low band, with side lobes decaying as $1/k$ above. Losing or blurring small sprites and sharp edges therefore
+shows up first in the high band, whereas a fading large sprite also removes low-band power, as seen in Boxing
+(Section~\ref{sec:rq1}). The band edges $r=6$ and $r=16$ correspond to spatial periods of about 11 and 4 pixels.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/figS0_alignment.png}
+\caption{Real emulator (top of each pair) vs.\ DIAMOND open-loop rollout under the same actions (bottom), seed 1000,
+every 5 steps (last column $t=49$). Green frames are the shared context $t<4$.}
+\label{fig:alignment}
+\end{figure}
+
+\paragraph{Break labels.}
+A \emph{break} is the step at which a rollout has unambiguously failed; RQ2 asks whether a metric warns before it. The report uses
+these labels, defined below:
+\begin{itemize}
+\item \textbf{controlled-object break} (primary label for RQ2 and RQ3): the object the actions drive (Breakout paddle, Pong agent paddle, Boxing
+player, Freeway chicken) is missing from the generated frame, or more than $d=4$\,px from its real position, for 10 consecutive steps;
+\item \textbf{hand label} (RQ2, as planned in the proposal): the first step at which a human judges that the generated game has
+visibly stopped being the real one (Section~\ref{sec:handlabels});
+\item \textbf{all-object break} (secondary): the controlled-object rule applied to every tracked object, including the ball and the
+opponent where there is one; in Breakout, Pong and Boxing it is dominated by unpredictable serves (in Freeway, where only the
+chicken is tracked, it equals the controlled-object break);
+\item \textbf{chance-level SSIM break} (secondary): SSIM stays below the real-vs-real median for 10 steps;
+\item \textbf{proposal SSIM break} (robustness check in RQ2 and RQ3): SSIM stays below $0.5$ for 10 steps. It never fires on
+this data, and explaining why motivates the others.
+\end{itemize}
+The break detector of \S\ref{sec:toolkit} (SSIM below 0.5 for 10 consecutive steps) never fires on this data: the
+lowest per-step SSIM is 0.86 (Breakout), 0.89 (Pong), 0.74 (Boxing) and 0.95 (Freeway). SSIM is averaged over the whole frame, and
+the static bricks, field and ring dominate it. We therefore also report a game-specific \emph{chance-level}
+break: the first step after which SSIM stays, for 10 steps, below the median SSIM between real frames of two
+\emph{different} episodes at the same step (0.908, 0.925, 0.835 and 0.924 for Breakout, Pong, Boxing and Freeway; 2000
+pairs each; \texttt{results/break\_thresholds.json}). Below this level a rollout is no closer to the truth than a realistic but
+unrelated frame. Under this rule 4/20 Breakout, 6/20 Pong and 20/20 Boxing sequences break, with median break steps 301.5,
+122 and 56.5 (\texttt{results/break\_labels.csv}, column \texttt{auto\_break\_chance}). No Freeway sequence breaks, because
+its SSIM never drops below 0.95. One caveat applies: DIAMOND was trained with
+episodes cut at every lost life, so it never saw a Breakout life-loss transition, while 15 of our 20 real Breakout
+sequences lose at least one life (30 losses, logged in \texttt{results/rollout\_events.csv}). Contact sheets for all 80 sequences are in
+\texttt{figures/contact\_sheets/}. Because SSIM-based labels are tied to pixel similarity, which several of our metrics also
+measure, our primary label is an object-tracking break (the controlled-object break defined below); the chance-level SSIM
+label is kept as a secondary check.
+
+\subsection{Object-tracking break labels}
+\label{sec:objbreaks}
+SSIM fails as a break criterion here because it averages structure over the whole frame. In these games most
+of the frame is static background (bricks, walls, field, ring), so a rollout that has lost the ball, swapped the paddle
+positions or erased a boxer still scores $\mathrm{SSIM}>0.8$. We therefore label breaks by \emph{game state}, using a tracker
+that never looks at pixel similarity between the two videos (\texttt{spectral\_forensics/tracking.py}). The key objects are
+the Breakout ball and paddle, the Pong ball, agent paddle and CPU paddle, the two Boxing boxers and the Freeway chicken. They are found
+independently in each real and generated frame inside fixed play-area regions that exclude the score bar, walls and the
+brick wall. Downsampling blends a sub-pixel sprite with the background, so each pixel $p$ is modelled as
+$p \approx b + \alpha(c-b)$ for background colour $b$ and object colour $c$ (both read off the real frames). A pixel is
+assigned to the object colour whose blend line it is nearest to, provided $\alpha\ge0.3$ and the residual is below
+40 RGB units, which absorbs DIAMOND's colour drift. Each object is then the 8-connected component with the largest
+$\alpha$-mass inside an empirically set size range, and its position is the $\alpha$-weighted centroid.
+In Freeway we track only the agent's yellow chicken, inside a narrow strip around its columns (about 18--20) that
+spans both sidewalks. The second, idle chicken lies outside this strip, and a tighter colour tolerance (24 RGB units)
+rejects a yellow-olive car that crosses it. The cars themselves are not tracked: several share a colour, and their
+motion is deterministic traffic that the actions do not affect.
+
+\paragraph{Validation on real frames.}
+Counting absences next to a region boundary or another object as legitimate (the ball out of play, inside the brick wall,
+behind a Pong wall, or merged with the paddle on contact), the detection rate is 98.6\% for the Breakout ball, 99.8\% for the
+Pong ball and 100\% for every paddle, both boxers and the chicken. Raw rates, which include those legitimate absences, are 88.3\% and
+79.6\% for the two balls and 98.8\% for the chicken, whose absences all lie at the edge of its search region. Per-step centroid displacements are bounded: the Breakout ball moves a median of 2.7~px per step
+(maximum 5.6) and the Pong ball 2.9~px (99th percentile 5.9), the Boxing boxers move at most 3.9 and 7.7~px per step, and fewer
+than 0.3\% of Pong steps move more than 8~px (fast balls and one respawn). The chicken moves a median of 1.2~px per step. In
+Freeway 1.7\% of steps move more than 8~px, and 116 of these 161 steps are one-step jumps of the real-frame detection to a
+spurious blob near the bottom of the road and back; the remaining 45 are the legitimate jump from the top back to the start
+after each crossing. We also audited every frame where an object is
+present in real but missing in gen with a deliberately loose detector. Only 7 Breakout, 2 Pong and 2 Boxing frames had a blob
+within 4~px of the real position, so the ``missing in gen'' failures are DIAMOND's doing, not the tracker's. For example, the
+generated black boxer is absent in 75\% of the frames where the real one is present. Freeway is the exception: the loose
+detector finds a faint chicken within 4~px in 270 of the 1845 frames (15\%) where the generated chicken is missing. This
+hardly affects the labels, because 18 of the 19 Freeway breaks are triggered by a chicken that is detected but more than
+$d$ away. Visual spot checks agree; Fig.~\ref{fig:tracking} shows one sequence per game.
+
+\paragraph{Break rule.}
+An object \emph{fails} at step $t$ if it is present in the real frame and is either missing from the generated frame or its
+centroid is more than $d$ pixels away. Objects absent in the real frame are skipped. If the object that was failing is
+briefly absent in the real frame (at most 3 steps, e.g.\ the ball merged with the paddle), the step is neutral: it neither
+counts toward nor resets the run. \texttt{object\_break} is the first $t\ge4$ that starts 10 failing steps. We use $d=4$~px,
+which is 10 native pixels horizontally and about 13 vertically ($4\times2.5$ and $4\times3.3$; the resize is anisotropic,
+Section~\ref{sec:background}) and about 1.5 steps of ball motion. For objects already visible in the context frames, the
+early errors ($t\in[4,14]$) are mostly below $d$: the 90th percentile is 0.01~px for the controlled paddles, 0.03~px for the
+Freeway chicken, 3.3~px for the Pong
+computer paddle, and 2.9 and 4.2~px for the white and black boxer (7\% and 11\% of the early boxer errors exceed $d$). The large early ball errors (median 16~px in Breakout, 3.3~px in Pong) are genuine divergences, not tracking
+noise. By comparison, the same tracker between two \emph{different} real episodes gives a median maximum object error of 20.7,
+24.3, 7.9 and 4.9~px in Breakout, Pong, Boxing and Freeway (\texttt{results/chance\_metrics\_\{game\}.csv}, which calibrates
+every per-step metric at chance level on 40 real-vs-real pairs per game). The Freeway value is small because both chickens
+move up the same column, so only their height can differ.
+
+\begin{table}[!tbp]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Game & $d=3$ & $d=4$ & $d=6$ & $d=8$ \\
+\midrule
+Breakout & 17/20, 6 & 17/20, 6 & 17/20, 6 & 17/20, 7 \\
+Pong     & 20/20, 13 & 20/20, 13 & 20/20, 20.5 & 20/20, 28.5 \\
+Boxing   & 20/20, 18.5 & 20/20, 18.5 & 20/20, 22.5 & 20/20, 36 \\
+Freeway  & 20/20, 105.5 & 19/20, 249 & 18/20, 254.5 & 18/20, 255 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{All-object breaks} (\texttt{object\_break}, secondary label): sequences that break, and the median break step,
+for four values of $d$. The primary controlled-object break is reported in the text below. Source:
+\texttt{results/break\_labels.csv}.}
+\label{tab:objbreaks}
+\end{table}
+
+\paragraph{Results.}
+Table~\ref{tab:objbreaks} shows that the labels are early and robust to $d$ in Breakout, and shift moderately with $d$ in
+Pong and Boxing. In Freeway they are late. Its median drops from 249 to 105.5 at $d=3$ because the break steps form two
+clusters (21--119 and 249--383) and at $d=3$ three more sequences fall in the early one. The trigger is the ball in all 17
+Breakout breaks and 19 of the 20 Pong breaks, a boxer in Boxing (the black boxer in 16 of 20), and the chicken in all 19
+Freeway breaks. The early Breakout and Pong breaks have a specific cause: the serve. In Breakout the generated ball
+appears at the same spot ($x\approx7$, row 38) in 19 of 20 sequences, while the real serve position depends on emulator state that is
+invisible in the 4 context frames. 9 of the 17 Breakout breaks fall at $t\le6$, and 6 more at $t=13$, at the first paddle
+return. In Pong the generated serve runs a few frames early or late, which at 2.9~px per step quickly exceeds $d$. Only 1 of
+the 17 Breakout breaks lies within $\pm10$ steps of a life loss, so the life-loss confound does not drive these labels. Two
+sequences break late, at $t=180$ and $232$, after tracking the real ball for well over 100 steps. Freeway has no serve, and
+only 1 of its 19 breaks falls at $t\le25$.
+
+\paragraph{Controlled-object breaks (primary label for RQ2).}
+Because the all-object label is dominated by serves the model cannot know about, it measures irreducible stochasticity
+rather than compounding error: 15/17 Breakout, 17/20 Pong and 14/20 Boxing all-object breaks fall at $t\le25$ (Freeway: 1/19). For the
+early-warning analysis we therefore apply the same rule ($d=4$~px, 10-step persistence, neutral steps) only to the
+object the actions drive: the Breakout paddle, the Pong agent paddle, the Boxing player (white) boxer and the Freeway
+chicken (\texttt{scripts/03c\_controlled\_breaks.py}, column \texttt{ctrl\_break}). Its initial position is visible in the
+context frames and its motion is determined by the actions, so losing it is a genuine model failure. In Freeway the chicken
+is the only tracked object, so this label equals the all-object one. The label fires in 4/20 Breakout, 7/20 Pong, 20/20
+Boxing and 19/20 Freeway sequences, at median steps 263.5, 289, 45 and 249, and never before $t=25$ in Breakout or Pong (4
+of the 20 Boxing breaks and 1 of the 19 Freeway breaks do). The counts barely change with $d$ (Pong: 7, 7, 5, 5 for
+$d=3,4,6,8$; Freeway: 20, 19, 18, 18; Breakout: 4 and Boxing: 20 for every $d$), but a looser $d$ delays the break: the
+Boxing median moves from 38.5 ($d=3$) to 45, 51.5 and 83.5 ($d=8$), the Pong median from 289 to 336, and the Freeway median
+from 249 ($d=4$) to 255 ($d=8$).
+The all-object \texttt{object\_break} and the chance-level SSIM labels are kept as secondary analyses. The tracker's remaining blind spots are a ball half inside a Pong wall, a
+black boxer briefly split by the white boxer's arm, a paddle mostly hidden behind a wall and the one-step spurious Freeway
+detections. Each lasts only a few
+steps, so the 10-step persistence rule absorbs it.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/figS3_tracking_examples.pdf}
+\caption{Tracked centroids (cyan: real, magenta: DIAMOND) for one sequence per game. Circle: ball (Breakout, Pong), white boxer
+(Boxing) or chicken (Freeway); square: controlled paddle (Breakout, Pong) or black boxer (Boxing); diamond: Pong CPU paddle. The row
+label names the object whose failure triggered the break. A red frame marks steps at or after \texttt{object\_break} ($d=4$).}
+\label{fig:tracking}
+\end{figure}
+
+\subsection{Hand labels}
+\label{sec:handlabels}
+The proposal planned to hand-label the step at which each rollout visibly breaks. The automatic labels above are reproducible,
+but they encode our own choices of objects, colours and thresholds, so we also collected hand labels as an independent check.
+A purpose-built, offline labelling page (\texttt{labeling/index.html}) shows the real and the generated video of each rollout side
+by side at $5\times$ magnification. The labeller steps through the rollout frame by frame or plays it, and marks the first step at
+which the generated game is \emph{clearly} no longer the real one (an object lost, clearly misplaced, frozen or duplicated, or the
+scene degraded), or marks the rollout as ``no visible break'' or ``unsure''. Small shifts that later recover do not count. The
+automatic labels are hidden until a rollout has been labelled, so the hand labels are blind to them. Rollouts marked ``unsure''
+are left out of the hand-label analysis, and ``no visible break'' counts as never broken.

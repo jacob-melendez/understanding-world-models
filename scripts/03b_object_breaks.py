@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from spectral_forensics.tracking import GAME_SPECS, object_break, track_pair  # noqa: E402
 
-GAMES = ["Breakout", "Pong", "Boxing"]
+GAMES = ["Breakout", "Pong", "Boxing", "Freeway"]
 D_PRIMARY = 4.0
 D_ALL = (3.0, 4.0, 6.0, 8.0)
 EARLY = (4, 14)        # inclusive t range used to justify d
@@ -184,8 +184,7 @@ def make_figure(examples, path_png: Path) -> None:
                 if np.isfinite(brk) and t >= brk:
                     for sp in ax.spines.values():
                         sp.set_edgecolor("red"), sp.set_linewidth(1.5)
-    fig.suptitle("Tracked centroids (cyan: real, magenta: gen; o ball/boxer, s/D paddle/boxer); red frame = at/after object_break",
-                 fontsize=7)
+    fig.suptitle("Tracked centroids: cyan = real, magenta = DIAMOND; red frame = at/after object_break", fontsize=8)
     fig.subplots_adjust(left=0.06, right=0.995, bottom=0.01, top=0.93, wspace=0.05, hspace=0.45)
     fig.savefig(path_png, dpi=150)
     fig.savefig(path_png.with_suffix(".pdf"))

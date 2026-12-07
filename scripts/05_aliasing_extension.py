@@ -201,7 +201,7 @@ def make_figure(out, quick=False):
     for x in (0.5, 1.0):
         ax1.axvline(x, color="#999999", lw=0.8)
     ax1.text(0.51, 1.42, "Nyquist\n" r"$\nu=\frac{1}{2}$", fontsize=7, color="#555555", va="top")
-    ax1.set_xlabel(r"true rate $\nu = N f_r / f_s$ (spoke periods / frame)")
+    ax1.set_xlabel(r"true rate $\nu = L f_r / f_s$ (spoke periods / frame)")
     ax1.set_ylabel("rate in CNN prediction")
     ax1.set_ylim(-0.6, 1.5)
     ax1.set_xlim(0, 1.5)
@@ -243,7 +243,7 @@ def make_figure(out, quick=False):
                     s.set_visible(False)
                 if row == 0 and k == 0:
                     a.set_title(rf"$\nu={v}$", fontsize=7.5, loc="left")
-    fig.text(0.07, 0.385, r"(c) N = 4 wheel, two consecutive frames per $\nu$", fontsize=8.5)
+    fig.text(0.07, 0.385, r"(c) $L = 4$ wheel, two consecutive frames per $\nu$", fontsize=8.5)
     stem = ROOT / "figures" / ("fig4_aliasing_fold_quick" if quick else "fig4_aliasing_fold")
     stem.parent.mkdir(exist_ok=True)
     fig.savefig(stem.with_suffix(".pdf"), bbox_inches="tight")

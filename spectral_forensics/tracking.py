@@ -67,6 +67,17 @@ GAME_SPECS: dict[str, GameSpec] = {
         "white_boxer": ObjSpec(color=(214, 214, 214), region=(11, 54, 13, 51), area=(8.0, 80.0)),
         "black_boxer": ObjSpec(color=(0, 0, 0), region=(11, 54, 13, 51), area=(8.0, 80.0)),
     }),
+    # Freeway: grey road (142,142,142). The agent's chicken is yellow and moves only vertically, at columns ~18..20; the
+    # search region (rows 6..59, cols 16..22) includes both sidewalks (it starts at the bottom and scores at the top). The
+    # second, idle chicken sits at columns ~43..45 and is excluded by region. The yellow centre-line dashes (row 31) are
+    # 1-px and fall under the area minimum except where they touch the chicken. On a 160-step probe episode it is detected
+    # in 159/160 real frames (the miss is a genuine occlusion by a car). A yellow-olive car crosses the chicken's
+    # columns in one lane; its blend residual from the chicken's colour line is ~29, so a tolerance of 24 rejects it (the chicken's own
+    # pixels range over (252,252,84..110), residual <= ~10 from the midpoint colour used here).
+    # The cars are not tracked: several share a colour, and their motion is deterministic traffic, not agent-controlled.
+    "Freeway": GameSpec(bg=(142, 142, 142), objects={
+        "chicken": ObjSpec(color=(252, 252, 95), region=(6, 60, 16, 23), area=(0.8, 9.0), tol=24.0),
+    }),
 }
 
 
