@@ -1,6 +1,6 @@
-"""Integrator cross-checks (owner: integrator).
+"""Cross-checks against reference implementations.
 
-Independent, deliberately naive (loop-based, written straight from docs/CONTRACT.md) reference implementations,
+Independent, deliberately naive (loop-based, written straight from docs/data_format.md) reference implementations,
 compared against the vectorised toolkit. Also runs metrics → early warning on synthetic rollouts end to end.
 """
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Rotation-rate estimation from a pair of wheel frames (owner: S3).
+"""Rotation-rate estimation from a pair of wheel frames.
 
 Method: resample each frame onto a polar grid over an annulus that avoids the hub and the rim, average over
 radius to get an angular profile p(phi), keep only the angular harmonics that are multiples of N (the only ones

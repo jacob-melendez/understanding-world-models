@@ -1,4 +1,4 @@
-"""Tests for spectral_forensics.correction (S4)."""
+"""Tests for spectral_forensics.correction."""
 from __future__ import annotations
 
 import numpy as np
@@ -17,7 +17,7 @@ from spectral_forensics.correction import (
 RNG = np.random.default_rng(0)
 
 
-# ---------- small local helpers (independent of the S1 toolkit) ----------
+# ---------- small local helpers (independent of spectra.py) ----------
 def _power_law_noise(n: int, alpha: float, rng) -> np.ndarray:
     ky = np.fft.fftfreq(n) * n
     kx = np.fft.fftfreq(n) * n
@@ -243,18 +243,15 @@ def test_hook_accepts_torch_tensor():
     assert isinstance(out, torch.Tensor) and out.shape == frames.shape and out.dtype == frames.dtype
 
 
-def test_local_radial_power_matches_toolkit_if_available():
+def test_local_radial_power_matches_toolkit():
     from spectral_forensics import spectra
 
     x = RNG.random((2, 64, 64, 3))
-    try:
-        P_tk = spectra.radial_power(x)
-    except NotImplementedError:
-        pytest.skip("S1 toolkit not merged yet")
+    P_tk = spectra.radial_power(x)
     np.testing.assert_allclose(_radial_power_local(x), P_tk, rtol=1e-8, atol=1e-14)
 
 
-def test_hook_rejects_out_of_contract_input():
+def test_hook_rejects_invalid_input():
     hook = make_spectral_hook(np.ones(33) * 1e-3)
     with pytest.raises(TypeError):
         hook(np.zeros((1, 64, 64, 3), np.uint8))

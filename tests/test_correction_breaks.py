@@ -1,4 +1,4 @@
-"""Tests for scripts/06b_correction_breaks.py on tiny synthetic examples (owner: S5)."""
+"""Tests for scripts/06b_correction_breaks.py on tiny synthetic examples."""
 import importlib.util
 from pathlib import Path
 

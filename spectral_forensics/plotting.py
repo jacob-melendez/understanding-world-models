@@ -1,4 +1,4 @@
-"""Shared matplotlib style (owner: S1).
+"""Shared matplotlib style.
 
 Usage::
 

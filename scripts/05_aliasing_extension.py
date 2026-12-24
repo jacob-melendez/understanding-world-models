@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Temporal-aliasing (wagon-wheel) extension, end to end (owner: S3).
+"""Temporal-aliasing (wagon-wheel) extension, end to end.
 
     python scripts/05_aliasing_extension.py            # full run (~15 min on 4 CPUs)
     python scripts/05_aliasing_extension.py --quick    # smoke test (~1 min)

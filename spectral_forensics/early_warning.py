@@ -1,4 +1,4 @@
-"""Early-warning analysis (owner: S1). See docs/CONTRACT.md §3.4.
+"""Early-warning analysis. See docs/data_format.md.
 
 Rule: for each metric and game, a baseline mean μ and std σ are pooled over all sequences for steps
 ``BASELINE_STEPS`` (inclusive). A metric "crosses" at the first step t ≥ start at which
@@ -93,7 +93,7 @@ def baseline_stats(df: pd.DataFrame, metric: str, steps: tuple[int, int] = BASEL
 
 
 def baseline_start(df: pd.DataFrame, metric: str, steps: tuple[int, int] = BASELINE_STEPS) -> int:
-    """First step of the baseline window actually used by baseline_stats (helper, not in the contract)."""
+    """First step of the baseline window actually used by baseline_stats."""
     t = df["t"].to_numpy()
     vals = pd.to_numeric(df[metric], errors="coerce").to_numpy(dtype=np.float64)
     sel = (t >= steps[0]) & (t <= steps[1])

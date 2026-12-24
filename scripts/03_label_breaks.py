@@ -2,10 +2,10 @@
 
 * results/break_labels.csv: game, seq, auto_break, manual_break. auto_break = early_warning.auto_break(ssim) from
   results/metrics_{game}.csv; manual_break is empty unless an existing file already has a hand label (preserved).
-  An extra (non-contract, appended) column auto_break_chance = auto_break(ssim, thresh=chance_g), where chance_g is the
+  An extra column auto_break_chance = auto_break(ssim, thresh=chance_g), where chance_g is the
   game's chance-level SSIM: the median SSIM between real frames of *different* sequences at the same step
   (a realistic but unrelated frame). Thresholds go to results/break_thresholds.json. Rationale: mostly static Atari
-  scenes keep SSIM far above 0.5 even after the rollout has lost the game state (see docs/CONTRACT_CHANGES_S2.md).
+  scenes keep SSIM far above 0.5 even after the rollout has lost the game state (see docs/data_format.md).
 * figures/contact_sheets/{game}_seq{XX}.png: real row over gen row every 20 steps (64 px tiles); auto break marked in
   red, chance-level break in blue.
 

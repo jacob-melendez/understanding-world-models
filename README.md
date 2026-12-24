@@ -1,88 +1,104 @@
 # Understanding World Models: Spectral Forensics of World-Model Rollouts
 
-EE 102A final project. Learned world models (here [DIAMOND](https://github.com/eloialonso/diamond)) degrade over
-long open-loop rollouts. We treat the rollouts as sampled 2D and 3D signals, use the DFT to see where they fail, and ask:
+A learned world model predicts the next frame from its own previous predictions, so small errors build up until the imagined
+game is no longer the real one. This project uses the Fourier transform to ask **where in the frequency spectrum that failure starts**.
 
-1. **RQ1:** which radial frequency bands drift from the ground truth first?
-2. **RQ2:** does spectral drift give a warning before pixel MSE does?
-3. **RQ3 (stretch):** does a zero-phase spectral correction filter extend the stable horizon?
-4. **Extension:** temporal aliasing (the wagon-wheel effect) learned by a small next-frame CNN, with and without motion blur.
+We run [DIAMOND](https://github.com/eloialonso/diamond), a diffusion world model, side by side with the real Atari emulator.
+Both get identical actions for 500 steps, in 80 rollouts across four games.
 
-The final report is [`report/report-v2.pdf`](report/report-v2.pdf), built from `report/report-v2.tex`,
-`report/refs-v2.bib` and `report/sections/*-v2.tex`. The earlier three-game version stays as `report/report.pdf`.
+![In Pong and Boxing the high band departs from the real game first and the low band last. Breakout mostly loses all bands at once, and Freeway reverses the order.](figures/fig_readme_band_order.png)
 
-## Results in brief
-The data are 80 paired 500-step rollouts: DIAMOND and the real ALE emulator get identical actions, 20 rollouts each for
-Breakout, Pong, Boxing and Freeway, with 64×64 frames.
-- **RQ1.** Where the model visibly fails, the spectrum fails from the top down.
-  - Breakout blurs (mid/high-band power falls) and Boxing fades (every band). Pong's and Freeway's spectra stay close
-    to the real ones.
-  - In Pong and Boxing the high band (r ≥ 16) decorrelates first and the low band (r < 6) last: median step 9 vs 26 in
-    Pong, 10.5 vs 19.5 in Boxing.
-  - In Freeway the order is reversed. Its traffic is identical across episodes, so the low-band chance level is tiny.
-  - Generated video is temporally *smoother* than real video.
-  - Once the trajectories diverge, MSE and SSIM settle at or below the chance level. Spectral drift rises above it when
-    the failure is blur or fading (Breakout, Boxing).
-  - There are no upsampling peaks: DIAMOND upsamples by nearest-neighbour interpolation plus a conv, which nulls the
-    spectral images.
-- **RQ2.** A rollout counts as broken when the world model loses the object the actions control. The hand labels in
-  `labeling/manual_labels.csv` confirm these automatic labels.
-  - Spectral drift warns before MSE when the failure is degradation: Boxing 85% of rollouts (p = 1.4e-4), Breakout
-    4 of 4.
-  - It does not when the failure is misplacement (Pong). By the shift theorem, a moved sprite leaves its own power
-    unchanged.
-  - In Freeway, MSE never reaches the warning threshold at all.
-- **RQ3.** A zero-phase spectral correction inside the loop never delayed the loss of the controlled object, and it made
-  every pixel-level measure worse (e.g. Breakout SSIM 0.957 → 0.813).
-- **Extension.** The CNN learns the folded motion exactly (correlation 1.000 with the aliased rate). Box motion blur
-  attenuates the aliased motion by |sinc(ν)| but does not remove it.
+*A band "departs" when its correlation with the real frame stays closer to chance than to perfect for 5 steps. Left and
+middle: share of the 20 rollouts that have departed. Right: median over the rollouts that depart; hollow markers rest on only a few.*
 
-## Layout
-```
-spectral_forensics/   python package
-  spectra.py          Hann-windowed 2D DFT, radial P(r), bands, drift D(t), band-limited corr, temporal spectrum, peaks
-  metrics.py          per-step metric table for a paired (real, gen) rollout
-  early_warning.py    break labels, threshold crossings, lead times
-  tracking.py         colour-mask object tracker and object-break rule (RQ2 labels)
-  correction.py       zero-phase radial gain sqrt(P_ref/P_gen) (RQ3)
-  diamond_io.py       DIAMOND checkpoint loading, ALE env, paired open-loop rollouts
-  aliasing/           wagon-wheel renderer, rate estimator, next-frame CNN
-  synth.py, plotting.py
-scripts/              pipeline, run in numeric order (see below)
-tests/                pytest (known-spectrum checks, integration cross-checks)
-results/              small committed outputs (CSV / npz / json); summary_core.json holds the RQ1/RQ2 numbers
-figures/              all figures (fig0–fig5, figS0–figS3, contact sheets)
-report/               LaTeX report (report.tex, sections/, refs.bib → report.pdf)
-docs/CONTRACT.md      interface contract between modules, plus a changelog of amendments
-docs/sessions/        work-package prompts used for the parallel implementation sessions
-```
+**Fine detail fails first in Pong (median step 9, against 26 for coarse layout) and Boxing (10.5 against 19.5).** It isn't universal.
+In Breakout most rollouts lose every band at once, when the ball is served differently. Freeway reverses the order, because its
+traffic is identical in every episode and even a small large-scale error stands out.
 
-## Reproduce
-Generating the rollouts takes about 45 min on a 4-core CPU. The aliasing CNNs and RQ3 take minutes each.
+📄 **[Read the full report (PDF)](report/report-v2.pdf)**
+
+## Findings
+
+| Question | Answer |
+|---|---|
+| **1. Which frequencies fail first?** | The high band, in Pong and Boxing. Breakout's frames blur and Boxing's fade; Pong and Freeway keep roughly the right spectrum but misplace objects |
+| **2. Does the spectrum warn before pixel error (MSE)?** | Yes when the picture degrades: earlier than MSE in 85% of Boxing rollouts and in all 4 Breakout rollouts that broke. No when objects are only misplaced (Pong) |
+| **3. Does correcting the spectrum extend the rollout?** | No. Restoring the right power at each frequency made every pixel measure worse |
+| **4. Can a network learn temporal aliasing?** | Yes. A small CNN trained on spinning wheels reproduces the wagon-wheel effect exactly |
+
+One idea explains the second and third answers. By the shift theorem, moving an object leaves its power spectrum unchanged and only
+alters the phase. A power-based metric therefore can't see a misplaced object, and a power-based filter can't move it back.
+
+## Next steps
+
+- **Larger video models (stretch goal).** Run the same tests on **Cosmos 3 Nano** (16B parameters) and **Mochi 1 preview** (10B), using GPUs
+  on Stanford's FarmShare cluster. Cosmos can continue a real clip, so it gets the paired test. Mochi takes only text, so its
+  statistics are compared with real video. **[Execution plan](docs/stretch_video_models.md)**
+  - [ ] Phase 0: confirm the GPU, record 20 scenes, download the weights
+  - [ ] Phase 1: extend the toolkit beyond 64×64 frames
+  - [ ] Phase 2: pilot one scene end to end
+  - [ ] Phase 3: generate all clips and controls (roughly 12–19 GPU-hours in total)
+  - [ ] Phase 4: analyse and write "Beyond Atari"
+- **A monitor that needs no reference.** The current metrics compare against the real game, which isn't available when a model is
+  actually in use.
+- **Position-sensitive metrics.** Use phase as well as power, to catch the misplaced objects that spectral drift misses.
+
+## Quick start
+
+The analysis runs on a laptop from the committed `results/`:
+
 ```bash
-bash setup_env.sh                            # uv venv (py3.11), CPU torch, DIAMOND clone @5bcd159, pip install -e .
-source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+```bash
+python scripts/04_figures_core.py && python scripts/08_readme_figure.py
+```
+
+<details>
+<summary><b>Reproduce everything, including the rollouts</b></summary>
+
+Needs Linux (x86-64) and [uv](https://docs.astral.sh/uv/). Generation takes about an hour on a 4-core CPU, and no GPU is needed.
+
+```bash
+bash setup_env.sh && source .venv/bin/activate
 pytest
-python scripts/00_validate_toolkit.py        # fig0: toolkit checks on synthetic images
-python scripts/01_generate_rollouts.py       # paired DIAMOND/ALE rollouts → data/rollouts (gitignored)
-python scripts/00_pairing_check.py           # frame alignment check, figS0
-python scripts/02_compute_metrics.py         # results/metrics_{game}.csv, mean spectra
-python scripts/02b_chance_metrics.py         # real-vs-real chance levels
+python scripts/00_validate_toolkit.py        # toolkit checks on synthetic images
+python scripts/01_generate_rollouts.py       # paired DIAMOND/Atari rollouts, written to data/ (not committed)
+python scripts/00_pairing_check.py           # frame alignment
+python scripts/02_compute_metrics.py         # per-step metrics and mean spectra
+python scripts/02b_chance_metrics.py         # chance levels, real against real
 python scripts/03_label_breaks.py            # SSIM labels and contact sheets
-python scripts/03b_object_breaks.py          # object tracks and all-object breaks, figS3
-python scripts/03c_controlled_breaks.py      # controlled-object breaks (primary RQ2 label)
-python scripts/07b_merge_manual_labels.py    # hand labels (labeling/manual_labels.csv) into break_labels.csv; rerun after 03
-python scripts/04_figures_core.py            # fig1–3, figS1–S2, results/summary_core.json
-python scripts/05_aliasing_extension.py      # fig4
-python scripts/06_spectral_correction.py --game Breakout --T 500   # fig5
-python scripts/06_spectral_correction.py --game Pong --T 500       # fig5_correction_pong
-python scripts/06_spectral_correction.py --synthetic --T 200       # toy blur+noise control, fig5_correction_synthetic
-python scripts/06_spectral_correction.py --game Boxing --T 500     # fig5_correction_boxing
-python scripts/06b_correction_breaks.py                            # RQ3 horizons with the object-tracking labels
-python scripts/07_labeling_kit.py                                  # offline hand-labelling page (labeling/index.html)
+python scripts/03b_object_breaks.py          # object tracking
+python scripts/03c_controlled_breaks.py      # primary break labels
+python scripts/07b_merge_manual_labels.py    # hand labels; rerun after 03
+python scripts/04_figures_core.py            # figures 1–3 and summary_core.json
+python scripts/05_aliasing_extension.py      # wagon-wheel extension
+for g in Breakout Pong Boxing; do python scripts/06_spectral_correction.py --game $g --T 500; done
+python scripts/06_spectral_correction.py --synthetic --T 200
+python scripts/06b_correction_breaks.py      # question 3, scored with the object labels
+python scripts/07_labeling_kit.py            # rebuild the hand-labelling page
+python scripts/08_readme_figure.py           # the figure above
 cd report && latexmk -pdf report-v2.tex
 ```
-Scripts 04–06 and the report need only the committed `results/`, apart from the DIAMOND runs inside 06.
-Scripts 01–03b and 07 need the rollouts in `data/`, which are not committed. DIAMOND's CPU generation is not bit-for-bit
-reproducible (some generated sequences diverge between runs after a few to a few hundred steps), so the committed `results/` come from one
-fixed set of rollouts, the one that was hand-labelled.
+
+DIAMOND isn't bit-for-bit reproducible on a CPU, so new rollouts differ slightly. The committed results all come from the one set
+of rollouts that was labelled by hand.
+</details>
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| [`report/`](report/) | The report and its LaTeX source. `make_overleaf.sh` packages it for Overleaf |
+| [`spectral_forensics/`](spectral_forensics/) | Python package: spectra, metrics, object tracking, early warning, correction, aliasing |
+| [`scripts/`](scripts/) | The pipeline, numbered in order |
+| [`results/`](results/) | Metrics and labels behind every number in the report ([file formats](docs/data_format.md)) |
+| [`figures/`](figures/) | All figures, plus a contact sheet for each rollout |
+| [`labeling/`](labeling/) | Offline page for labelling breaks by hand, and the 80 labels |
+| [`tests/`](tests/) | Checks against images with known spectra, and independent reference implementations |
+
+## Credits
+
+By Jacob Melendez, for EE 102A at Stanford (autumn 2026). Developed with the help of Claude Code. The world model and its checkpoints are from
+[DIAMOND](https://github.com/eloialonso/diamond) (Alonso et al., NeurIPS 2024). Released under the [MIT License](LICENSE).

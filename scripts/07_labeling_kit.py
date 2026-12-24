@@ -1,11 +1,11 @@
 #!/usr/bin/env python
-"""Hand-labelling kit for RQ2 (owner: integrator). The proposal says the visible break step of each rollout is hand-labelled.
+"""Hand-labelling kit for RQ2. The proposal says the visible break step of each rollout is hand-labelled.
 
 Writes a self-contained, offline labelling page:
   labeling/index.html                  the labeller (open it in a browser by double-clicking; no server or install needed)
   labeling/frames/{game}_seq{XX}.webp  one lossless sprite sheet per rollout: for each step t a tile [real | gen]
 
-How the human uses it is described in docs/HUMAN_TODO.md and at the top of the page. The page exports
+Instructions are at the top of the page. The page exports
 labeling/manual_labels.csv (game, seq, manual_break, status, note, labelled_at), which
 scripts/07b_merge_manual_labels.py merges into results/break_labels.csv.
 

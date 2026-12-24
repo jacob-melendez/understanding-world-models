@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""Core figures and summary numbers for RQ1 / RQ2 (owner: integrator).
+"""Core figures and summary numbers for RQ1 / RQ2.
 
-Inputs (docs/CONTRACT.md §2.2):
+Inputs (docs/data_format.md):
   results/metrics_{game}.csv, results/break_labels.csv, results/mean_spectra_{game}.npz
   optional: results/chance_metrics_{game}.csv (real-vs-real pairs → chance-level calibration),
             results/object_tracks_{game}.csv  (object position error, the semantic reference)

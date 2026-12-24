@@ -1,4 +1,4 @@
-"""Test images with known spectra (owner: S1). See docs/CONTRACT.md §3.2."""
+"""Test images with known spectra."""
 from __future__ import annotations
 
 import numpy as np

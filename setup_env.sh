@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the S2 environment: .venv (Python 3.11, CPU torch), DIAMOND dependencies, DIAMOND clone at a pinned commit,
+# Create the environment: .venv (Python 3.11, CPU torch), DIAMOND dependencies, DIAMOND clone at a pinned commit,
 # and this package in editable mode. Idempotent and non-interactive.
 set -euo pipefail
 cd "$(dirname "$0")"

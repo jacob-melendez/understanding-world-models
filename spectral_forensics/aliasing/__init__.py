@@ -1,1 +1,1 @@
-"""Temporal-aliasing (wagon-wheel) extension (owner: S3)."""
+"""Temporal-aliasing (wagon-wheel) extension."""

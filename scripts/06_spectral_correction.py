@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""RQ3 (S4): does a zero-phase spectral correction filter between world-model steps extend the stable horizon?
+"""RQ3: does a zero-phase spectral correction filter between world-model steps extend the stable horizon?
 
 Experiment (per game, default Breakout):
   1. P_ref(r) = mean radial_power over real frames of *separate* reference sequences (seeds 2000..), so the reference never
@@ -251,7 +251,7 @@ def summarise(brk: pd.DataFrame, met: pd.DataFrame, T: int) -> dict:
     # early-window (t in [4, 30]) drift, before most rollouts break
     early = met[(met.t >= 4) & (met.t <= 30)].groupby(["condition", "seq"])["drift"].mean()
     de = (early.loc["spectral"] - early.loc["none"]).to_numpy()
-    # sensitivity of the horizon to the SSIM threshold (the contract's auto_break uses 0.5)
+    # sensitivity of the horizon to the SSIM threshold (the default auto_break uses 0.5)
     from spectral_forensics.early_warning import auto_break
 
     sens = {}

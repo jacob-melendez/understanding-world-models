@@ -1,7 +1,7 @@
-"""Paired per-step metrics and mean spectra from data/rollouts (contract §2.2).
+"""Paired per-step metrics and mean spectra from data/rollouts (columns: docs/data_format.md).
 
 Writes results/metrics_{game}.csv (metrics.paired_metrics) and results/mean_spectra_{game}.npz (metrics.mean_spectra).
-Needs only numpy/scipy/pandas/scikit-image (no torch). If ale-py is importable (the S2 venv), it also replays each real
+Needs only numpy/scipy/pandas/scikit-image (no torch). If ale-py is importable (the setup_env.sh venv), it also replays each real
 episode and writes results/rollout_events.csv (game, seq, t, lives, reward, life_loss), one row per step with a
 nonzero reward or a life loss, so analyses can check for confounds (DIAMOND never saw Breakout life-loss transitions:
 it was trained with done_on_life_loss=True).

@@ -1,4 +1,4 @@
-"""Wagon-wheel renderer and sampling helpers (owner: S3).
+"""Wagon-wheel renderer and sampling helpers.
 
 Conventions
 -----------

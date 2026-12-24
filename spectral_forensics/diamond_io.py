@@ -1,11 +1,11 @@
-"""DIAMOND world model + real Atari env, paired rollouts (owner: S2). See docs/CONTRACT.md §3.6.
+"""DIAMOND world model + real Atari env, paired rollouts. File layout: docs/data_format.md.
 
 torch / DIAMOND imports stay inside functions.
 
 Alignment (verified against DIAMOND @ 5bcd159):
 * DIAMOND's dataset stores (obs_t, act_t) with act_t chosen after observing obs_t (coroutines/env_loop.py), and
   ``Denoiser.forward`` predicts obs[i+n] from obs[i:i+n] and act[i:i+n] with n = 4. So frame t is predicted from
-  frames t-4..t-1 and actions t-4..t-1, which is exactly the contract convention (actions[t] produces frame t+1).
+  frames t-4..t-1 and actions t-4..t-1, which is exactly the convention of docs/data_format.md (actions[t] produces frame t+1).
 * Real frames come from gymnasium ``{Game}NoFrameskip-v4`` (frameskip=1, sticky actions off, minimal action set)
   wrapped in DIAMOND's own ``AtariPreprocessing(noop_max=30, frame_skip=4, screen_size=64)``.
 """

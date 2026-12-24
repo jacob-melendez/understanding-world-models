@@ -1,4 +1,4 @@
-"""Chance-level calibration of every metric (owner: S2): real-vs-real pairs of *different* episodes.
+"""Chance-level calibration of every metric: real-vs-real pairs of *different* episodes.
 
 For each game and pair (i, j) with j = (i+1) mod n and j = (i+7) mod n (the same pairs as the SSIM chance threshold in
 03_label_breaks.py; 40 pairs for n = 20), computes metrics.paired_metrics(real_i, real_j) with real_i in the "real" slot and
