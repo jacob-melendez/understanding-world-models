@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""RQ3 horizons with the report's break labels (owner: S5).
+"""RQ3 horizons with the report's break labels.
 
-`scripts/06_spectral_correction.py` measured the RQ3 horizon only with the contract's SSIM < 0.5 rule, which never fires
+`scripts/06_spectral_correction.py` measured the RQ3 horizon only with the default SSIM < 0.5 rule, which never fires
 on DIAMOND rollouts. This script re-measures the horizon of every cached RQ3 rollout (data/correction/) with the labels
-the rest of the report uses (docs/CONTRACT.md §4):
+the rest of the report uses (docs/data_format.md):
 
 * ``ctrl_break`` (primary): ``tracking.object_break`` restricted to the object the actions drive (Breakout ``paddle``,
   Pong ``agent_paddle``, Boxing ``white_boxer``), d = 4 px, 10-step persistence; plus ``ctrl_break_d3/_d6/_d8``.

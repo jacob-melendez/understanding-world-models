@@ -12,7 +12,7 @@ from spectral_forensics import diamond_io
 pytestmark = pytest.mark.skipif(
     importlib.util.find_spec("torch") is None or importlib.util.find_spec("ale_py") is None
     or not diamond_io.DIAMOND_SRC.is_dir(),
-    reason="needs the S2 venv (torch, ale-py) and third_party/diamond; run ./setup_env.sh")
+    reason="needs the setup_env.sh venv (torch, ale-py) and third_party/diamond; run ./setup_env.sh")
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +34,7 @@ def test_collect_shapes_and_determinism(breakout_real):
     assert (r2[0] == real[0]).all() and (a2[0] == acts[0]).all()
 
 
-def test_rollout_contract(breakout_real):
+def test_rollout_format(breakout_real):
     real, acts, _ = breakout_real
     gen = diamond_io.rollout_world_model("Breakout", real[:, :10], acts[:, :10], seed=0)
     assert gen.shape == (2, 10, 64, 64, 3) and gen.dtype == np.uint8

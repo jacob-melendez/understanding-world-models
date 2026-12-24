@@ -1,4 +1,4 @@
-"""Pairing / alignment check for the DIAMOND pipeline (owner: S2).
+"""Pairing / alignment check for the DIAMOND pipeline.
 
 Writes results/pairing_check.json and figures/figS0_alignment.png (real vs gen, first 50 steps of seq 0 per game).
 

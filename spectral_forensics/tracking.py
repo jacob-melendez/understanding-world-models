@@ -1,4 +1,4 @@
-"""Colour-blob object tracker for paired Atari rollouts (owner: S2).
+"""Colour-blob object tracker for paired Atari rollouts.
 
 Gives a break label that is independent of pixel similarity (no MSE or SSIM is used anywhere here).
 

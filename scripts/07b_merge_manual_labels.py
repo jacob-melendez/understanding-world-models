@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Merge hand labels exported by labeling/index.html into results/break_labels.csv (owner: integrator).
+"""Merge hand labels exported by labeling/index.html into results/break_labels.csv.
 
 Input labeling/manual_labels.csv has the columns game, seq, manual_break, status, note, labelled_at. status is one of
 break, no_break or unsure. Output: the columns manual_break (step, empty unless status == break) and manual_status

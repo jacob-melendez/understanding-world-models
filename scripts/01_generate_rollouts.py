@@ -1,4 +1,4 @@
-"""Generate paired (real, DIAMOND) rollouts → data/rollouts/{game}/seq_XX.npz (contract §2.1).
+"""Generate paired (real, DIAMOND) rollouts → data/rollouts/{game}/seq_XX.npz (layout: docs/data_format.md).
 
 Resumable: existing sequence files are skipped. Writes results/rollout_manifest.csv at the end of every game.
 

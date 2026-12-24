@@ -1,1 +1,1 @@
-"""Spectral forensics of world-model rollouts. See docs/CONTRACT.md for the interface contract."""
+"""Spectral forensics of world-model rollouts. See docs/data_format.md for conventions and file formats."""

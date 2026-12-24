@@ -1,6 +1,6 @@
-"""Small CNN next-frame predictor for 32×32 wheel videos, trained on CPU (owner: S3).
+"""Small CNN next-frame predictor for 32×32 wheel videos, trained on CPU.
 
-torch is imported lazily inside the functions (contract §1).
+torch is imported lazily inside the functions.
 
 Architecture (a small U-Net): input = CTX = 4 frames + 2 CoordConv channels (x, y in [-1, 1]) -> 6 channels;
 encoder 6→32 (32²) → 64 (16², stride 2) → 64 (8², stride 2) → two 3×3 convs at 8²; decoder: upsample ×2 + conv

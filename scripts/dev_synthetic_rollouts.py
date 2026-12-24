@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""DEV ONLY: write fake paired rollouts in the contract §2.1 format, to test the analysis pipeline before DIAMOND
+"""DEV ONLY: write fake paired rollouts in the docs/data_format.md layout, to test the analysis pipeline before DIAMOND
 data exists. "real" = moving bars/ball on a dark background; "gen" = the same scene degrading after a random onset
 (growing blur, then position drift and noise). Output: data/rollouts_synth/{game}/seq_XX.npz (gitignored)."""
 from __future__ import annotations

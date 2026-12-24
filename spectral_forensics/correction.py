@@ -1,4 +1,4 @@
-"""RQ3 spectral correction filter (owner: S4). See docs/CONTRACT.md §3.5.
+"""RQ3 spectral correction filter. See docs/data_format.md.
 
 The correction is a *zero-phase* linear filter applied in the 2-D DFT domain:
 
@@ -26,7 +26,7 @@ def _radial_index_unshifted(h: int, w: int, rmax: int = RMAX) -> np.ndarray:
 
 def _radial_power_local(frames: np.ndarray) -> np.ndarray:
     """Contract-equivalent copy of spectra.radial_power (luma → mean removal → periodic Hann → |fft2|²/Σw² →
-    radial mean, corners r > 32 dropped). Used only as a fallback while the S1 toolkit is unavailable."""
+    radial mean, corners r > 32 dropped). Self-contained fallback for spectra.radial_power."""
     from scipy.signal.windows import hann
 
     x = np.asarray(frames)

@@ -1,4 +1,4 @@
-"""Spectral toolkit (owner: S1). Signatures are binding; see docs/CONTRACT.md §3.1.
+"""Spectral toolkit.
 
 Conventions
 -----------
@@ -215,7 +215,7 @@ def band_limited_corr(a: np.ndarray, b: np.ndarray, band: str) -> np.ndarray:
 
 
 def band_limited_corr_all(a: np.ndarray, b: np.ndarray) -> dict[str, np.ndarray]:
-    """band_limited_corr for every band in BANDS, sharing the forward FFTs (helper, not in the contract)."""
+    """band_limited_corr for every band in BANDS, sharing the forward FFTs."""
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     A = np.fft.fft2(a, axes=(-2, -1))

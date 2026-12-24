@@ -1,4 +1,4 @@
-"""Per-step paired metrics (owner: S1). See docs/CONTRACT.md §2.2 and §3.3."""
+"""Per-step paired metrics. See docs/data_format.md for the columns."""
 from __future__ import annotations
 
 import numpy as np

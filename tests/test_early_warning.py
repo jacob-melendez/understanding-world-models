@@ -179,7 +179,7 @@ def test_lead_times_default_metrics_and_flicker_fallback():
         lead_times(m, None, ["not_a_metric"])
 
 
-def test_metric_direction_contract():
+def test_metric_direction_values():
     assert METRIC_DIRECTION["ssim"] == -1 and METRIC_DIRECTION["drift"] == 1
     assert BASELINE_STEPS == (5, 25)
 

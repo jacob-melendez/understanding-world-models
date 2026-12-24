@@ -1,4 +1,4 @@
-"""Object-tracking break labels (owner: S2). No MSE/SSIM anywhere: the label is independent of pixel similarity.
+"""Object-tracking break labels. No MSE/SSIM anywhere: the label is independent of pixel similarity.
 
 Outputs
 * results/object_tracks_{game}.csv: game, seq, t, obj, present_real, present_gen, x_real, y_real, x_gen, y_gen, err_px

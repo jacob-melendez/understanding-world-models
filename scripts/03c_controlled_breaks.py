@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Controlled-object break labels (owner: integrator). This is the primary RQ2 label; see docs/CONTRACT.md §4.
+"""Controlled-object break labels. This is the primary RQ2 label; see docs/data_format.md.
 
 The all-object `object_break` is dominated by unpredictable serves: the serve position isn't visible in DIAMOND's 4
 context frames, so most of those breaks happen at t <= 25. Here the same rule (tracking.object_break: d px, 10-step
