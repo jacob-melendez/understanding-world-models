@@ -34,9 +34,12 @@ MOCHI_FILES = [*MOCHI_SHA256, "model_index.json", "*/config.json", "scheduler/*"
 
 
 def download() -> None:
-    """Fetch both models into the Hugging Face cache (HF_HOME) and check Mochi's hashes. Used by slurm/setup.sh."""
+    """Fetch both models and the safety filter into the Hugging Face cache (HF_HOME), and check Mochi's hashes.
+    Used by slurm/setup.sh."""
+    from cosmos_guardrail import CosmosSafetyChecker
     from huggingface_hub import snapshot_download
 
+    CosmosSafetyChecker()  # downloads its own models; first, because it fails at once if the terms weren't accepted
     print(snapshot_download(COSMOS_REPO, revision=COSMOS_REV))
     print(snapshot_download(MOCHI_REPO, revision=MOCHI_REV, allow_patterns=MOCHI_FILES))
     for part in ("transformer", "text_encoder", "vae"):

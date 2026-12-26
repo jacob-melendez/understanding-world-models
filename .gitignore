@@ -21,3 +21,4 @@ report/*.synctex.gz
 # Overleaf package (regenerate with report/make_overleaf.sh)
 report/overleaf-v2/
 report/overleaf-v2.zip
+logs/
