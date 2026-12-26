@@ -2,6 +2,7 @@
 data/
 third_party/
 .venv/
+.venv-video/
 *.pt
 __pycache__/
 *.egg-info/
