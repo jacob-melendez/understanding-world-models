@@ -23,16 +23,24 @@ PSD normalisation (Parseval)
   ``w^2``-weighted variance. For a stationary process the expected S is therefore independent of the window
   choice (the window only smooths the spectrum by convolving with ``|W|^2``), so windowed and unwindowed
   spectra are on the same scale.
+
+Other frame sizes
+-----------------
+The defaults (``BANDS``, ``RMAX``) are for 64×64 frames. Frequencies are cycles per image, so a band means the same thing
+on a 448×448 crop and on its 7×7 block average. ``VIDEO_BANDS`` adds a ``fine`` band that only the larger crop has; pass
+it as ``bands=`` and use ``rmax=224`` for the radial profile.
 """
 from __future__ import annotations
 
 from functools import lru_cache
 
 import numpy as np
+from scipy import sparse
 from scipy.ndimage import label, maximum_filter
 from scipy.signal.windows import hann
 
 BANDS: dict[str, tuple[int, int]] = {"low": (1, 6), "mid": (6, 16), "high": (16, 33)}
+VIDEO_BANDS: dict[str, tuple[int, int]] = {**BANDS, "fine": (33, 225)}  # for 448×448 crops
 RMAX: int = 32
 EPS: float = 1e-10
 
@@ -105,6 +113,20 @@ def radial_bin_index(h: int, w: int) -> np.ndarray:
     return _radial_bin_cached(int(h), int(w)).copy()
 
 
+_DENSE_MAX_PIXELS = 128 * 128  # above this the averaging matrix is stored sparse (dense: 360 MB at 448×448)
+
+
+@lru_cache(maxsize=8)
+def _radial_matrix_sparse(h: int, w: int, rmax: int) -> sparse.csr_matrix:
+    """[rmax+1, h*w] averaging matrix, the transpose of :func:`_radial_matrix`."""
+    r = _radial_bin_cached(h, w).ravel()
+    idx = np.nonzero(r <= rmax)[0]
+    counts = np.bincount(r[idx], minlength=rmax + 1)
+    if np.any(counts == 0):
+        raise ValueError(f"rmax={rmax} has empty radial bins for a {h}x{w} grid; pass rmax <= min(h, w) // 2")
+    return sparse.csr_matrix((1.0 / counts[r[idx]], (r[idx], idx)), shape=(rmax + 1, h * w))
+
+
 @lru_cache(maxsize=16)
 def _radial_matrix(h: int, w: int, rmax: int) -> np.ndarray:
     """[h*w, rmax+1] averaging matrix: column r has 1/count(r) at pixels of bin r, 0 elsewhere."""
@@ -127,6 +149,9 @@ def radial_profile(ps2d: np.ndarray, rmax: int = RMAX) -> np.ndarray:
     """
     ps = np.asarray(ps2d, dtype=np.float64)
     h, w = ps.shape[-2:]
+    if h * w > _DENSE_MAX_PIXELS:
+        out = _radial_matrix_sparse(h, w, int(rmax)) @ ps.reshape(-1, h * w).T
+        return out.T.reshape(ps.shape[:-2] + (int(rmax) + 1,))
     M = _radial_matrix(h, w, int(rmax))
     flat = ps.reshape(ps.shape[:-2] + (h * w,))
     return flat @ M
@@ -140,24 +165,46 @@ def radial_power(frames: np.ndarray, window: bool = True) -> np.ndarray:
 # ----------------------------------------------------------------------------------------------------------
 # metrics on radial profiles
 # ----------------------------------------------------------------------------------------------------------
-def band_energy(P: np.ndarray) -> dict[str, np.ndarray]:
-    """Share of sum_{r=1..32} P(r) per band; shares sum to 1. Each value has shape P.shape[:-1].
+def _check_bands(P: np.ndarray, bands: dict[str, tuple[int, int]]) -> int:
+    """Highest radius any band uses; raises if the profile does not reach it."""
+    top = max(hi for _, hi in bands.values()) - 1
+    if P.shape[-1] < top + 1:
+        raise ValueError(f"bands reach r = {top} but the profile stops at r = {P.shape[-1] - 1}; "
+                         "pass a larger rmax to radial_profile")
+    return top
+
+
+def band_energy(P: np.ndarray, bands: dict[str, tuple[int, int]] = BANDS) -> dict[str, np.ndarray]:
+    """Share of sum P(r) per band, over r = 1 up to the top of the highest band (32 by default). For contiguous bands
+    starting at 1 the shares sum to 1. Each value has shape P.shape[:-1].
 
     DC (index 0) is excluded. If the total is ~0 (≤ 1e-20, i.e. a constant image up to FFT round-off, which leaves
     ~1e-60) every share is NaN.
     """
     P = np.asarray(P, dtype=np.float64)
-    total = P[..., 1:RMAX + 1].sum(axis=-1)
+    top = _check_bands(P, bands)
+    total = P[..., 1:top + 1].sum(axis=-1)
     ok = total > 1e-20
     with np.errstate(invalid="ignore", divide="ignore"):
         inv = np.where(ok, 1.0 / np.where(ok, total, 1.0), np.nan)
-    return {name: P[..., lo:hi].sum(axis=-1) * inv for name, (lo, hi) in BANDS.items()}
+    return {name: P[..., lo:hi].sum(axis=-1) * inv for name, (lo, hi) in bands.items()}
 
 
-def spectral_drift(P_gen: np.ndarray, P_real: np.ndarray) -> np.ndarray:
-    """mean over r=1..32 of |log(P_gen+EPS) - log(P_real+EPS)|. Shape P.shape[:-1]."""
-    Pg = np.asarray(P_gen, dtype=np.float64)[..., 1:RMAX + 1]
-    Pr = np.asarray(P_real, dtype=np.float64)[..., 1:RMAX + 1]
+def band_power(P: np.ndarray, bands: dict[str, tuple[int, int]] = BANDS) -> dict[str, np.ndarray]:
+    """Mean of P(r) over each band's radii: absolute power, not a share. Unlike a share, one band's value does not
+    move when another band gains or loses power. Each value has shape P.shape[:-1]."""
+    P = np.asarray(P, dtype=np.float64)
+    _check_bands(P, bands)
+    return {name: P[..., lo:hi].mean(axis=-1) for name, (lo, hi) in bands.items()}
+
+
+def spectral_drift(P_gen: np.ndarray, P_real: np.ndarray, rmax: int = RMAX) -> np.ndarray:
+    """mean over r=1..rmax of |log(P_gen+EPS) - log(P_real+EPS)|. Shape P.shape[:-1]."""
+    Pg = np.asarray(P_gen, dtype=np.float64)
+    Pr = np.asarray(P_real, dtype=np.float64)
+    if rmax > RMAX and min(Pg.shape[-1], Pr.shape[-1]) < rmax + 1:
+        raise ValueError(f"profiles must reach r = {rmax}, got lengths {Pg.shape[-1]} and {Pr.shape[-1]}")
+    Pg, Pr = Pg[..., 1:rmax + 1], Pr[..., 1:rmax + 1]
     return np.mean(np.abs(np.log(Pg + EPS) - np.log(Pr + EPS)), axis=-1)
 
 
@@ -189,38 +236,40 @@ def _pearson_lastdims(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     return rho
 
 
-def _band_corr_from_fft(A: np.ndarray, B: np.ndarray, band: str) -> np.ndarray:
+def _band_corr_from_fft(A: np.ndarray, B: np.ndarray, limits: tuple[int, int]) -> np.ndarray:
     h, w = A.shape[-2:]
-    lo, hi = BANDS[band]
+    lo, hi = limits
     m = _band_mask_unshifted(h, w, lo, hi)
     a_bp = np.fft.ifft2(A * m, axes=(-2, -1)).real
     b_bp = np.fft.ifft2(B * m, axes=(-2, -1)).real
     return _pearson_lastdims(a_bp, b_bp)
 
 
-def band_limited_corr(a: np.ndarray, b: np.ndarray, band: str) -> np.ndarray:
-    """a, b float luma [..., H, W]. Ideal annular mask (r in BANDS[band]) on the unwindowed fft2 of each,
+def band_limited_corr(a: np.ndarray, b: np.ndarray, band: str,
+                      bands: dict[str, tuple[int, int]] = BANDS) -> np.ndarray:
+    """a, b float luma [..., H, W]. Ideal annular mask (r in bands[band]) on the unwindowed fft2 of each,
     ifft2 (real part), Pearson r over pixels. Returns [...]; NaN if either band-passed image is ~constant.
 
     The mask is symmetric under k → -k (r depends only on |k|, and the Nyquist index maps onto itself), so the
     band-passed images are real up to rounding. DC is never in a band, so the band-passed images have zero mean.
     """
-    if band not in BANDS:
-        raise KeyError(f"unknown band {band!r}; expected one of {list(BANDS)}")
+    if band not in bands:
+        raise KeyError(f"unknown band {band!r}; expected one of {list(bands)}")
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     A = np.fft.fft2(a, axes=(-2, -1))
     B = np.fft.fft2(b, axes=(-2, -1))
-    return _band_corr_from_fft(A, B, band)
+    return _band_corr_from_fft(A, B, bands[band])
 
 
-def band_limited_corr_all(a: np.ndarray, b: np.ndarray) -> dict[str, np.ndarray]:
-    """band_limited_corr for every band in BANDS, sharing the forward FFTs."""
+def band_limited_corr_all(a: np.ndarray, b: np.ndarray,
+                          bands: dict[str, tuple[int, int]] = BANDS) -> dict[str, np.ndarray]:
+    """band_limited_corr for every band, sharing the forward FFTs."""
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     A = np.fft.fft2(a, axes=(-2, -1))
     B = np.fft.fft2(b, axes=(-2, -1))
-    return {band: _band_corr_from_fft(A, B, band) for band in BANDS}
+    return {band: _band_corr_from_fft(A, B, limits) for band, limits in bands.items()}
 
 
 # ----------------------------------------------------------------------------------------------------------
@@ -272,6 +321,48 @@ def temporal_flicker(video_luma: np.ndarray, win: int = 32) -> np.ndarray:
         if den > 1e-12 * max(scale, 1e-300) and den > 0:
             out[t] = min(max(num / den, 0.0), 1.0)
     return out
+
+
+def temporal_spectrum(video_luma: np.ndarray, fps: float, win_seconds: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    """Mean temporal power spectrum of video_luma [T, H, W], in Hz. Returns (f, S), both [nf]; S sums over pixels.
+
+    Welch's method: Hann windows of ``win_seconds`` (rounded to whole frames) with 50% overlap, each with its own
+    per-pixel mean removed. A fixed duration, not a fixed number of frames, gives clips with different frame rates the same
+    resolution in Hz. DC (f = 0) is returned but is ~0. Raises if the clip is shorter than one window.
+    """
+    v = np.asarray(video_luma, dtype=np.float64)
+    win = int(round(win_seconds * fps))
+    if win < 4:
+        raise ValueError(f"window of {win} frames is too short; raise win_seconds")
+    if v.shape[0] < win:
+        raise ValueError(f"clip has {v.shape[0]} frames, one window needs {win}")
+    V = v.reshape(v.shape[0], -1)
+    w = hann(win, sym=False)
+    starts = range(0, v.shape[0] - win + 1, max(win // 2, 1))
+    S = np.zeros(win // 2 + 1)
+    for s in starts:
+        x = V[s:s + win]
+        X = np.fft.rfft((x - x.mean(axis=0)) * w[:, None], axis=0)
+        S += np.sum(X.real ** 2 + X.imag ** 2, axis=1)
+    return np.fft.rfftfreq(win, d=1.0 / fps), S / len(starts)
+
+
+def temporal_band_share(video_luma: np.ndarray, fps: float, lo_hz: float = 4.0, hi_hz: float = 12.0,
+                        win_seconds: float = 1.0) -> float:
+    """Share of the temporal energy in (0, hi_hz) that lies in [lo_hz, hi_hz): the fast part of the motion.
+
+    Only frequencies below ``hi_hz`` count, so clips with different frame rates are compared over the same range without
+    resampling either. ``hi_hz`` may be at most half the frame rate; the Nyquist bin itself is left out, because it has no
+    counterpart at a higher frame rate. NaN for a static clip.
+    """
+    if hi_hz > fps / 2 + 1e-9:
+        raise ValueError(f"hi_hz = {hi_hz} is above the Nyquist frequency of a {fps} fps clip")
+    f, S = temporal_spectrum(video_luma, fps, win_seconds)
+    eps = 1e-9
+    total = float(S[(f > eps) & (f < hi_hz - eps)].sum())
+    if total <= 1e-12:
+        return float("nan")
+    return float(S[(f >= lo_hz - eps) & (f < hi_hz - eps)].sum() / total)
 
 
 # ----------------------------------------------------------------------------------------------------------

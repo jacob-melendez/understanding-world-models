@@ -61,3 +61,27 @@ The `_d3`, `_d6` and `_d8` variants repeat the object rules with other distance 
 * `validation_toolkit.json`, `pairing_check.json`, `object_tracking_validation.json`: checks of the toolkit, the frame
   alignment and the tracker.
 * `rollout_events.csv`: rewards and life losses in the real episodes.
+
+## Video clips (stretch goal)
+
+Clips live outside git, under the `--root` folder of scripts 10–14. Each is a uint8 array `[T, H, W, 3]` in a `.npy` file, with a
+`.json` file of settings next to it (seed, model revision, frame rate, precision, seconds, peak memory). `{scene}` comes from `scenes.csv`.
+
+| Path | Contents |
+|---|---|
+| `clips/{scene}_{A,B}.npy` | The two real takes, 480×848, 24 fps |
+| `gen/cosmos_continue/{scene}_s{seed}.npy` | Cosmos, given the first 5 frames of take A. Frame `t` pairs with real frame `t` |
+| `gen/cosmos_chain/…` | The same, continued for 4 chunks |
+| `gen/cosmos_text/…`, `gen/mochi_text/…` | From text only. Mochi runs at 30 fps |
+| `codec/{cosmos,mochi}/{scene}_A.npy` | Take A through the model's VAE and back |
+| `latents/mochi_text/` | Mochi's text embeddings and undecoded latents |
+| `metrics/pairs.csv` | Every per-frame comparison: `mse`, `ssim`, `drift`, `corr_{low,mid,high,fine}` at both scales |
+
+**`results/video/`** holds what script 14 derives from them. `full` is the central 448×448 crop and `small` its 64×64 block average.
+
+* `departures.csv`: first frame where a band's error stays above half the chance level for 5 frames, per scene, pair, scale and
+  band. An empty `step` means never. `comparison` is a generated set or a control (`seed:…`, `speed`, `codec`), cut to the length of `set`.
+* `slopes.csv`: slope of log2 band power per second over the first `window_s` seconds, and temporal statistics, per clip.
+* `curves.csv`: band power over time relative to the codec control, median and quartiles over scenes.
+* `spectra.npz`: mean 2D log spectra per set, to look for seams.
+* `summary.json`: tests and verdicts.

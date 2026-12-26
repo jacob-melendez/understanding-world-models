@@ -1,0 +1,45 @@
+#!/usr/bin/env python
+"""Real takes → clips/{scene}_{A,B}.npy, uint8 [T, 480, 848, 3] at 24 fps. Needs ffmpeg.
+
+  python scripts/10_prepare_clips.py --scenes takes/scenes.csv --root data/video
+
+scenes.csv lists one scene per row; see docs/scenes_template.csv. Video paths are relative to the CSV file. Takes must be
+landscape, SDR (HDR off) and 24 fps. 16 s per take covers the longest test (the 14.9 s chained rollout).
+Clips that already exist are skipped; delete one to redo it.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from spectral_forensics import video_io as vio
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--scenes", type=Path, required=True)
+    ap.add_argument("--root", type=Path, required=True)
+    ap.add_argument("--seconds", type=float, default=16.0)
+    a = ap.parse_args(argv)
+    scenes = vio.load_scenes(a.scenes)
+    failed = []
+    for row in scenes.itertuples():
+        for take, file, start in (("A", row.take_a, row.start_a), ("B", row.take_b, row.start_b)):
+            out = a.root / "clips" / f"{row.scene}_{take}.npy"
+            if out.exists():
+                continue
+            try:
+                frames, info = vio.read_video(a.scenes.parent / file, a.seconds, start)
+            except (ValueError, RuntimeError) as e:  # report every bad take in one run
+                failed.append(f"{row.scene} take {take}: {e}")
+                continue
+            vio.save_clip(out, frames, {"kind": "real", "scene": row.scene, "take": take, "fps": vio.FPS, **info})
+            print(f"{out.name}: {frames.shape[0]} frames from {info['width']}×{info['height']} {info['codec']}")
+    for f in failed:
+        print("FAILED", f, file=sys.stderr)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

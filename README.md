@@ -35,7 +35,7 @@ alters the phase. A power-based metric therefore can't see a misplaced object, a
   on Stanford's FarmShare cluster. Cosmos can continue a real clip, so it gets the paired test. Mochi takes only text, so its
   statistics are compared with real video. **[Execution plan](docs/stretch_video_models.md)**
   - [ ] Phase 0: confirm the GPU, record 20 scenes, download the weights
-  - [ ] Phase 1: extend the toolkit beyond 64×64 frames
+  - [x] Phase 1: extend the toolkit beyond 64×64 frames; write and test the generation, analysis and cluster scripts
   - [ ] Phase 2: pilot one scene end to end
   - [ ] Phase 3: generate all clips and controls (roughly 12–19 GPU-hours in total)
   - [ ] Phase 4: analyse and write "Beyond Atari"
@@ -96,6 +96,7 @@ of rollouts that was labelled by hand.
 | [`results/`](results/) | Metrics and labels behind every number in the report ([file formats](docs/data_format.md)) |
 | [`figures/`](figures/) | All figures, plus a contact sheet for each rollout |
 | [`labeling/`](labeling/) | Offline page for labelling breaks by hand, and the 80 labels |
+| [`slurm/`](slurm/) | Cluster jobs for the video models |
 | [`tests/`](tests/) | Checks against images with known spectra, and independent reference implementations |
 
 ## Credits

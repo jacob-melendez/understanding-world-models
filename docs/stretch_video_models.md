@@ -1,6 +1,6 @@
 # Stretch goal: the same spectral tests on Cosmos 3 Nano and Mochi 1
 
-**Status:** planned, not started. Facts about models and the cluster were checked on December 24, 2026.
+**Status:** the code is written and tested without a GPU (Phase 1). Next: record the clips (Phase 0), then the pilot (Phase 2). Facts about models and the cluster were checked on December 24, 2026.
 
 **Question.** In DIAMOND, a 4.4M-parameter Atari world model, fine detail departs from the real video before coarse
 layout in two of four games. Does the same happen in open video models with 10–16 billion parameters?
@@ -63,7 +63,7 @@ peaked at 43.7 GB and took 102 s (704×1280, 45 frames, 30 steps); we saw this o
 | CPU offloading | No. It only moves weights | Yes, if memory runs out |
 | FP8 or 4-bit quantization | Yes | Never |
 | VAE tiling | Can leave seams at tile edges | Only if the decode fails, and then in the VAE control too |
-| bf16 VAE decode | Rounding is about as coarse as 8-bit pixels | Avoid: decode in fp32 |
+| bf16 VAE decode | Rounding is about as coarse as 8-bit pixels | Avoid: decode in fp32, for both models |
 
 ### 3. FarmShare's rules
 - It is for coursework and **unsponsored** research. If this work moves into a lab with grant funding, it has to move to Sherlock or Marlowe.
@@ -80,7 +80,8 @@ from a distance, water or leaves, a slow camera pan.
   error between two takes of the same scene.
 - **20 s** covers the 15 s chained rollouts.
 - **Your own new recordings** can't be in the training data. Cosmos's covers 2024–2026.
-- **Settings:** 4K at 24 fps, highest bitrate (ProRes if available), exposure and focus locked, tripod for at least half the scenes.
+- **Turn HDR off.** Phone HDR changes the brightness curve, and with it the spectrum. `10_prepare_clips.py` rejects HDR files.
+- **Settings:** landscape, 4K at 24 fps, highest bitrate (ProRes if available), exposure and focus locked, tripod for at least half the scenes.
 - **Why 4K:** phone video is compressed, which damages the high band. Averaging down to 480 lines removes most of that.
 
 After resizing, save raw `uint8` frames as `.npy` and never re-encode to MP4.
@@ -102,20 +103,23 @@ separate the explanations:
 | Control | How | What it isolates |
 |---|---|---|
 | Codec | Encode and decode the real clips with each model's VAE | Detail lost to compression, not generation |
-| Shift | Compare a real clip with itself a few frames later | The band order that motion alone produces |
+| Speed | Compare a real clip with itself played 25% faster | The band order that motion alone produces |
 | Seed | Compare two Cosmos continuations of the same clip | The band order between two plausible futures |
 | Chance | Compare the two takes of a scene | How different unrelated real video is |
+
+The speed control starts aligned and drifts apart, like a rollout. A fixed offset would have no moment of departure.
 
 The codec control replaces the idea of reading compression loss off the first generated frame, which mixes both effects.
 
 ### Outcomes, fixed in advance
 The test statistic is the slope over time of each clip's log power ratio, generated to codec-control, in the high and fine
 bands. Use a Wilcoxon signed-rank test over the 20 scenes, averaging seeds within a scene first so that seeds don't inflate the sample.
+Detail counts as lost if either band falls by at least 0.1 log2 units (7%) over the clip with p < 0.025, since two bands are tested.
 
 | Correlation departs first in | High-band power over time | Conclusion |
 |---|---|---|
 | High band | Falls | Detail is being lost, as in DIAMOND's Breakout and Boxing |
-| High band | Holds, and the order matches the shift and seed controls | Objects are elsewhere. **Not** evidence of a failing model |
+| High band | Holds, and the order matches the speed and seed controls | Objects are elsewhere. **Not** evidence of a failing model |
 | Low band, or all at once | Either | DIAMOND's order doesn't carry over |
 
 Report the band order, not absolute step counts. The futures aren't action-matched, so counts aren't comparable with DIAMOND's.
@@ -123,8 +127,9 @@ Report the band order, not absolute step counts. The futures aren't action-match
 **Early warning (RQ2).** Hand-label the first visible break in each Cosmos continuation with the existing labelling page, then
 test whether spectral drift warns before MSE. If fewer than 10 clips break, describe the result without a test.
 
-**Temporal spectrum.** Compare in Hz, because the frame rates differ (DIAMOND 15, Cosmos 24, Mochi 30). Resample the real clips to each
-model's rate. Also look for peaks at 1/4 of the frame rate (Cosmos) and 1/6 (Mochi), where temporal upsampling in the VAE could leave them.
+**Temporal spectrum.** Compare in Hz, because the frame rates differ (DIAMOND 15, Cosmos 24, Mochi 30). 24 fps clips can't be
+resampled to 30 fps without inventing frames, so each clip keeps its own rate and we compare the share of its 0–12 Hz energy that lies in
+4–12 Hz, with windows of equal length in seconds. Also look for peaks at 1/4 of the frame rate (Cosmos) and 1/6 (Mochi), where temporal upsampling in the VAE could leave them.
 
 ## Phases
 
@@ -137,26 +142,31 @@ model's rate. Also look for peaks at 1/4 of the frame rate (Cosmos) and 1/6 (Moc
   give Mochi a plain-text version with the same content.
 - [ ] Build the environment and download the weights (commands in the appendix).
 
-### Phase 1: code, tested on a laptop
+### Phase 1: code, tested without a GPU (done)
 | File | Purpose |
 |---|---|
-| `spectral_forensics/spectra.py` | Let band edges and maximum radius depend on frame size. The 64×64 results must not change |
-| `spectral_forensics/video_io.py` | Load, crop and resize clips |
-| `scripts/10_prepare_clips.py` | Real takes to `.npy`, plus the shift control |
+| `spectral_forensics/spectra.py` | Band edges and maximum radius now depend on frame size. The 64×64 results are unchanged |
+| `spectral_forensics/video_io.py`, `video_metrics.py`, `video_gen.py` | Clips; measurements and verdicts; model versions, hashes and downloads |
+| `scripts/10_prepare_clips.py` | Real takes to `.npy` |
 | `scripts/11_generate_cosmos.py` | Continuations, text-to-video, chained rollouts |
 | `scripts/12_generate_mochi.py` | Three separate stages: encode text, denoise and save latents, decode |
 | `scripts/13_vae_roundtrip.py` | Codec control |
-| `scripts/14_video_metrics.py` | Paired and reference-free metrics |
+| `scripts/14_video_metrics.py` | Paired and reference-free metrics, controls, tests and verdicts |
 | `scripts/15_figures_video.py` | The two figures |
-| `slurm/*.sbatch` | One job array per generation script |
+| `scripts/dev_synthetic_clips.py` | Synthetic clips with a known failure, to test scripts 14 and 15 |
+| `slurm/` | `setup.sh`, and one job array per generation script |
 
 Saving Mochi's latents means a failed or changed decode never repeats the expensive step. Every generation script skips
 finished clips, so a killed job can simply be resubmitted.
 
-**Gate:** the existing tests pass, and the new code reproduces a known blur and a known shift on synthetic 448×448 clips.
+**Gate:** the existing tests pass, and on 20 synthetic scenes growing blur is diagnosed as detail loss, wrong playback speed as
+displacement, and an unchanged copy as neither. All three hold. The generation scripts ran end to end with tiny random-weight
+models, and the codec control with the real VAEs on a small crop.
+
+Not tested yet, because it needs the cluster: GPU memory, speed, real output quality, and submitting the Slurm jobs.
 
 ### Phase 2: pilot (about 2 GPU-hours)
-One scene through every script. Record peak memory and seconds per clip, then update the budget.
+One scene through every script (`--array=0`, see the appendix). Each clip's `.json` file records its peak memory and seconds. Use them to update the budget and the time limits.
 
 **Gate, before the full run:**
 - [ ] Peak memory fits without quantization.
@@ -194,52 +204,76 @@ rollouts first, then go from 3 seeds to 2. The seed control needs 2.
 
 ## Appendix: commands
 
-**Environment** (login node; home has a 50 GB quota, so weights go to scratch):
+**Setup** (login node). Installs the environment, downloads about 80 GB of weights to scratch, and checks Mochi's hashes. It asks for your
+Hugging Face token. Paths are set in `slurm/common.sh`.
 
 ```bash
-export WORK=/scratch/users/$USER/spectral HF_HOME=/scratch/users/$USER/hf && mkdir -p "$WORK" "$HF_HOME"
+bash slurm/setup.sh
+```
+
+Check the installation with tiny random models (a minute or two, no GPU):
+
+```bash
+source slurm/common.sh && source "$VENV/bin/activate" && pytest tests/test_video_generation.py
+```
+
+**Clips.** `takes/scenes.csv` lists the videos ([template](scenes_template.csv)). Put Cosmos's JSON captions next to it, as `takes/prompts/{scene}.json`.
+Needs ffmpeg, so it may be easier to run this on a laptop and copy `clips/` over.
+
+```bash
+source slurm/common.sh && source "$VENV/bin/activate"
 ```
 
 ```bash
-uv venv --python 3.12 "$WORK/venv" && source "$WORK/venv/bin/activate"
+python scripts/10_prepare_clips.py --scenes "$SCENES" --root "$ROOT"
+```
+
+**Pilot**, one scene:
+
+```bash
+MODE=continue sbatch --array=0 slurm/cosmos.sbatch --seeds 0 1
 ```
 
 ```bash
-uv pip install torch torchvision "diffusers==0.43.0" "transformers>=5" accelerate sentencepiece "cosmos-guardrail==0.3.2" -e .
-```
-
-**Weights** (76 GB in total; the filter skips the parts of the Mochi repository that this plan doesn't use):
-
-```bash
-hf auth login
+sbatch --array=0 slurm/codec.sbatch
 ```
 
 ```bash
-hf download nvidia/Cosmos3-Nano --revision 2cb71cf6eccc2a8146b1fe1de958835cdb6266d1
+sbatch --array=0 slurm/mochi.sbatch
+```
+
+**Full run**, 20 scenes. Submit `chain` after `continue` has finished: it starts from those clips.
+
+```bash
+MODE=continue sbatch slurm/cosmos.sbatch --seeds 0 1 2
 ```
 
 ```bash
-hf download Hallex1/mochi-1-preview --revision 8dafe6dbcc5fde079e07bfd815de8919e2eb224a \
-  --include "*.json" "tokenizer/*" "scheduler/*" "text_encoder/*-of-00004.safetensors" "transformer/*bf16*" "vae/diffusion_pytorch_model.safetensors"
+MODE=text sbatch slurm/cosmos.sbatch
 ```
 
-**Job array** (template; run `mkdir -p logs` first; set the time limit from the pilot and the checks above):
+```bash
+MODE=chain sbatch slurm/cosmos.sbatch --seeds 0
+```
 
 ```bash
-#!/bin/bash
-#SBATCH --job-name=cosmos-v2v
-#SBATCH --partition=gpu
-#SBATCH --qos=gpu
-#SBATCH --gpus=1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=64G
-#SBATCH --time=01:00:00
-#SBATCH --array=0-19%4
-#SBATCH --output=logs/%x-%A_%a.out
-export WORK=/scratch/users/$USER/spectral HF_HOME=/scratch/users/$USER/hf
-source "$WORK/venv/bin/activate"
-nvidia-smi --query-gpu=name,memory.total --format=csv
-python scripts/11_generate_cosmos.py --mode continue --scene "$SLURM_ARRAY_TASK_ID" --seeds 0 1 2 --out "$WORK/gen"
+sbatch slurm/mochi.sbatch
+```
+
+```bash
+sbatch slurm/codec.sbatch
+```
+
+**Analysis** (CPU, about 15 s per scene and core):
+
+```bash
+python scripts/14_video_metrics.py --root "$ROOT" --workers 8 && python scripts/15_figures_video.py
+```
+
+**Try the analysis without any clips** (needs about 8 GB of disk):
+
+```bash
+python scripts/dev_synthetic_clips.py --root /tmp/blur --failure blur && python scripts/14_video_metrics.py --root /tmp/blur && python scripts/15_figures_video.py --root /tmp/blur
 ```
 
 **Generation settings**
@@ -248,7 +282,7 @@ python scripts/11_generate_cosmos.py --mode continue --scene "$SLURM_ARRAY_TASK_
 |---|---|---|
 | Steps, guidance | 35, 6.0, `flow_shift=10` | 64, 4.5 |
 | Conditioning | `condition_frame_indexes_vision=[0, 1]`, `condition_video_keep="first"` | – |
-| Precision | bf16, the only one NVIDIA tested | bf16 transformer, fp32 text encoder and VAE, as in Genmo's code |
+| Precision | bf16 transformer, the only one NVIDIA tested; fp32 VAE | bf16 transformer, fp32 text encoder and VAE, as in Genmo's code |
 
 **Mochi SHA-256**, identical in `Hallex1`, `caralhox` and `mojealterego`:
 
