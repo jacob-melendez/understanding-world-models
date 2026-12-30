@@ -41,11 +41,12 @@ def load_pipeline(device: str, offload: bool):
     return pipe
 
 
-def negative_prompt(mode: str) -> str:
+def negative_prompt() -> str:
     from huggingface_hub import hf_hub_download
 
-    name = "negative_prompt.json" if mode == "text" else "negative_prompt_i2v.json"
-    path = hf_hub_download(vg.COSMOS_REPO, f"assets/{name}", revision=vg.COSMOS_REV, local_files_only=True)
+    # The Diffusers docs name a second file for image and video input, but this repository has only this one, and its
+    # model card uses it for both.
+    path = hf_hub_download(vg.COSMOS_REPO, "assets/negative_prompt.json", revision=vg.COSMOS_REV, local_files_only=True)
     return json.dumps(json.loads(Path(path).read_text()))
 
 
@@ -126,7 +127,7 @@ def main(argv=None) -> None:
     prompts = {s: json.dumps(json.loads((a.scenes.parent / "prompts" / f"{s}.json").read_text())) for s, _ in todo}
     pipe = load_pipeline(a.device, a.offload)
     watch = FilterWatch(pipe)
-    negative = negative_prompt(a.mode)
+    negative = negative_prompt()
 
     def first_chunk(scene, seed):
         """The "continue" clip, generated if it is not there yet."""

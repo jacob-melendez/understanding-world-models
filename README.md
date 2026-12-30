@@ -96,6 +96,7 @@ of rollouts that was labelled by hand.
 | [`results/`](results/) | Metrics and labels behind every number in the report ([file formats](docs/data_format.md)) |
 | [`figures/`](figures/) | All figures, plus a contact sheet for each rollout |
 | [`labeling/`](labeling/) | Offline page for labelling breaks by hand, and the 80 labels |
+| [`takes/`](takes/) | Filming guide, scene list and captions for the video models |
 | [`slurm/`](slurm/) | Cluster jobs for the video models |
 | [`tests/`](tests/) | Checks against images with known spectra, and independent reference implementations |
 

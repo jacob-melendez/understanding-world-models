@@ -1,0 +1,117 @@
+{
+  "subjects": [
+    {
+      "description": "A red apple",
+      "appearance_details": "Glossy red skin with yellow speckles",
+      "relationship": "Primary subject",
+      "location": "Center of frame",
+      "relative_size": "Small within frame",
+      "orientation": "",
+      "pose": "",
+      "action": "Turning under the water",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 0,
+      "number_of_legs": 0
+    },
+    {
+      "description": "Running tap water",
+      "appearance_details": "Clear stream breaking into splashes and droplets",
+      "relationship": "Part of the same scene",
+      "location": "Center of frame",
+      "relative_size": "Medium within frame",
+      "orientation": "",
+      "pose": "",
+      "action": "Falling from the tap",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 0,
+      "number_of_legs": 0
+    },
+    {
+      "description": "A person's two hands",
+      "appearance_details": "Natural skin, plain sleeves, no jewellery. Only hands and forearms are visible",
+      "relationship": "Moves the primary subject",
+      "location": "Entering from the edge of the frame",
+      "relative_size": "Medium within frame",
+      "orientation": "",
+      "pose": "Reaching into the frame",
+      "action": "Turning the apple under the stream",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 2,
+      "number_of_legs": 0
+    }
+  ],
+  "background_setting": "A stainless steel kitchen sink.",
+  "lighting": {
+    "conditions": "Soft natural daylight from a window",
+    "direction": "From the left side",
+    "shadows": "Soft shadows on the surface next to the objects",
+    "illumination_effect": "Even, natural indoor light"
+  },
+  "aesthetics": {
+    "composition": "Simple composition with the main subject clearly visible",
+    "color_scheme": "Red apple, silver steel, clear water",
+    "mood_atmosphere": "Calm and ordinary",
+    "patterns": "Brushed steel"
+  },
+  "cinematography": {
+    "camera_motion": "Static camera on a tripod",
+    "framing": "Close-up of the sink",
+    "camera_angle": "High angle",
+    "depth_of_field": "Deep",
+    "focus": "Everything in sharp focus",
+    "lens_focal_length": "26mm equivalent"
+  },
+  "style_medium": "Live-action video",
+  "artistic_style": "Realistic, unedited phone footage",
+  "context": "An everyday scene filmed for a video dataset",
+  "actions": [
+    {
+      "time": "0:00-0:02",
+      "description": "Two hands turn a red apple under a stream of tap water, which splashes into the sink"
+    },
+    {
+      "time": "0:02-0:04",
+      "description": "The hands keep rotating the apple while water runs over it"
+    }
+  ],
+  "text_and_signage_elements": [],
+  "segments": [
+    {
+      "segment_index": 0,
+      "time_range": "0:00-0:04",
+      "description": "Two hands turn a red apple under a stream of tap water, which splashes into the sink. The hands keep rotating the apple while water runs over it.",
+      "key_changes": "The hands keep rotating the apple while water runs over it",
+      "camera": "Static camera on a tripod"
+    }
+  ],
+  "transitions": [],
+  "temporal_caption": "The video shows one continuous shot. Two hands turn a red apple under a stream of tap water, which splashes into the sink. The hands keep rotating the apple while water runs over it. The motion is already under way in the first frame and continues to the last.",
+  "resolution": {
+    "W": 832,
+    "H": 480
+  },
+  "aspect_ratio": "16,9",
+  "duration": "3s",
+  "fps": 24
+}

@@ -3,6 +3,7 @@ export WORK="${WORK:-/scratch/users/$USER/spectral}"     # clips, latents, envir
 export HF_HOME="${HF_HOME:-/scratch/users/$USER/hf}"     # model weights, 80 GB
 export ROOT="${ROOT:-$WORK/video}"                       # --root of every script
 export SCENES="${SCENES:-$WORK/takes/scenes.csv}"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-$WORK/uv-cache}"     # home has only 50 GB
 export VENV="${VENV:-$WORK/venv}"
 
 start_job() {

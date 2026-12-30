@@ -1,0 +1,97 @@
+{
+  "subjects": [
+    {
+      "description": "A thick open book",
+      "appearance_details": "Printed text pages, slightly yellowed paper",
+      "relationship": "Primary subject",
+      "location": "Center of frame",
+      "relative_size": "Large within frame",
+      "orientation": "",
+      "pose": "Lying open",
+      "action": "Pages turning over",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 0,
+      "number_of_legs": 0
+    },
+    {
+      "description": "A person's hand",
+      "appearance_details": "Natural skin, plain sleeves, no jewellery. Only hands and forearms are visible",
+      "relationship": "Moves the primary subject",
+      "location": "Entering from the edge of the frame",
+      "relative_size": "Medium within frame",
+      "orientation": "",
+      "pose": "Reaching into the frame",
+      "action": "Turning pages one after another",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 1,
+      "number_of_legs": 0
+    }
+  ],
+  "background_setting": "A wooden table.",
+  "lighting": {
+    "conditions": "Soft natural daylight from a window",
+    "direction": "From the left side",
+    "shadows": "Soft shadows on the surface next to the objects",
+    "illumination_effect": "Even, natural indoor light"
+  },
+  "aesthetics": {
+    "composition": "Simple composition with the main subject clearly visible",
+    "color_scheme": "Cream paper, dark text, brown wood",
+    "mood_atmosphere": "Calm and ordinary",
+    "patterns": "Lines of printed text"
+  },
+  "cinematography": {
+    "camera_motion": "Static camera on a tripod",
+    "framing": "Close-up of the open book",
+    "camera_angle": "High angle, looking down",
+    "depth_of_field": "Deep",
+    "focus": "Everything in sharp focus",
+    "lens_focal_length": "26mm equivalent"
+  },
+  "style_medium": "Live-action video",
+  "artistic_style": "Realistic, unedited phone footage",
+  "context": "An everyday scene filmed for a video dataset",
+  "actions": [
+    {
+      "time": "0:00-0:02",
+      "description": "A hand turns a page of a thick open book from right to left"
+    },
+    {
+      "time": "0:02-0:04",
+      "description": "The hand turns the next page at the same steady pace"
+    }
+  ],
+  "text_and_signage_elements": [],
+  "segments": [
+    {
+      "segment_index": 0,
+      "time_range": "0:00-0:04",
+      "description": "A hand turns a page of a thick open book from right to left. The hand turns the next page at the same steady pace.",
+      "key_changes": "The hand turns the next page at the same steady pace",
+      "camera": "Static camera on a tripod"
+    }
+  ],
+  "transitions": [],
+  "temporal_caption": "The video shows one continuous shot. A hand turns a page of a thick open book from right to left. The hand turns the next page at the same steady pace. The motion is already under way in the first frame and continues to the last.",
+  "resolution": {
+    "W": 832,
+    "H": 480
+  },
+  "aspect_ratio": "16,9",
+  "duration": "3s",
+  "fps": 24
+}

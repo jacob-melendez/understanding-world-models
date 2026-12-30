@@ -134,12 +134,12 @@ resampled to 30 fps without inventing frames, so each clip keeps its own rate an
 ## Phases
 
 ### Phase 0: access and data (no GPU)
-- [ ] Log in to `login.farmshare.stanford.edu` and run the GPU checks above.
+- [ ] Log in to `login.farmshare.stanford.edu` and run `slurm/check.sh` (appendix).
 - [ ] On Hugging Face, accept the terms of [`nvidia/Cosmos-1.0-Guardrail`](https://huggingface.co/nvidia/Cosmos-1.0-Guardrail)
   (gated), and create a read token.
-- [ ] Record the 40 takes and copy them to scratch through `dtn.farmshare.stanford.edu`.
-- [ ] Write one text prompt per scene. Cosmos expects long, structured JSON captions, so expand each prompt into its format and
-  give Mochi a plain-text version with the same content.
+- [ ] Record the 40 takes ([filming guide](../takes/README.md)) and copy them to scratch through `dtn.farmshare.stanford.edu`.
+- [x] Write one prompt per scene: a structured JSON caption for Cosmos and plain text with the same content for Mochi
+  (`takes/`). Correct them wherever the filmed scene differs.
 - [ ] Build the environment and download the weights (commands in the appendix).
 
 ### Phase 1: code, tested without a GPU (done)
@@ -204,6 +204,12 @@ rollouts first, then go from 3 seeds to 2. The seed control needs 2.
 
 ## Appendix: commands
 
+**First login.** Prints the partitions, limits, tools and GPU, and changes nothing:
+
+```bash
+git clone https://github.com/jacob-melendez/understanding-world-models.git && cd understanding-world-models && bash slurm/check.sh
+```
+
 **Setup** (login node). Installs the environment, downloads about 80 GB of weights to scratch, and checks Mochi's hashes. It asks for your
 Hugging Face token. Paths are set in `slurm/common.sh`.
 
@@ -217,7 +223,7 @@ Check the installation with tiny random models (a minute or two, no GPU):
 source slurm/common.sh && source "$VENV/bin/activate" && pytest tests/test_video_generation.py
 ```
 
-**Clips.** `takes/scenes.csv` lists the videos ([template](scenes_template.csv)). Put Cosmos's JSON captions next to it, as `takes/prompts/{scene}.json`.
+**Clips.** `takes/scenes.csv` lists the videos, and `takes/prompts/{scene}.json` holds Cosmos's captions. Copy `takes/` to `$WORK/takes` first (see the [filming guide](../takes/README.md)).
 Needs ffmpeg, so it may be easier to run this on a laptop and copy `clips/` over.
 
 ```bash

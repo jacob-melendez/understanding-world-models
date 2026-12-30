@@ -1,0 +1,77 @@
+{
+  "subjects": [
+    {
+      "description": "A full bookshelf",
+      "appearance_details": "Book spines of many colors and heights",
+      "relationship": "Primary subject",
+      "location": "Center of frame",
+      "relative_size": "Fills the frame",
+      "orientation": "",
+      "pose": "",
+      "action": "Standing still while the camera moves past",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 0,
+      "number_of_legs": 0
+    }
+  ],
+  "background_setting": "A bookshelf against a wall.",
+  "lighting": {
+    "conditions": "Soft natural daylight from a window",
+    "direction": "From the left side",
+    "shadows": "Soft shadows on the surface next to the objects",
+    "illumination_effect": "Even, natural indoor light"
+  },
+  "aesthetics": {
+    "composition": "Simple composition with the main subject clearly visible",
+    "color_scheme": "Many colors of book spines",
+    "mood_atmosphere": "Calm and ordinary",
+    "patterns": "Vertical rows of book spines"
+  },
+  "cinematography": {
+    "camera_motion": "Slow, steady pan from left to right on a tripod",
+    "framing": "Medium close-up of the shelves",
+    "camera_angle": "Eye level",
+    "depth_of_field": "Deep",
+    "focus": "Everything in sharp focus",
+    "lens_focal_length": "26mm equivalent"
+  },
+  "style_medium": "Live-action video",
+  "artistic_style": "Realistic, unedited phone footage",
+  "context": "An everyday scene filmed for a video dataset",
+  "actions": [
+    {
+      "time": "0:00-0:02",
+      "description": "The camera pans slowly from left to right along a full bookshelf"
+    },
+    {
+      "time": "0:02-0:04",
+      "description": "The camera continues at the same speed and more books come into view"
+    }
+  ],
+  "text_and_signage_elements": [],
+  "segments": [
+    {
+      "segment_index": 0,
+      "time_range": "0:00-0:04",
+      "description": "The camera pans slowly from left to right along a full bookshelf. The camera continues at the same speed and more books come into view.",
+      "key_changes": "The camera continues at the same speed and more books come into view",
+      "camera": "Slow, steady pan from left to right on a tripod"
+    }
+  ],
+  "transitions": [],
+  "temporal_caption": "The video shows one continuous shot. The camera pans slowly from left to right along a full bookshelf. The camera continues at the same speed and more books come into view. The motion is already under way in the first frame and continues to the last.",
+  "resolution": {
+    "W": 832,
+    "H": 480
+  },
+  "aspect_ratio": "16,9",
+  "duration": "3s",
+  "fps": 24
+}

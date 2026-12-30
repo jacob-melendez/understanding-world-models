@@ -1,5 +1,9 @@
 # large / local
 data/
+takes/*
+!takes/README.md
+!takes/scenes.csv
+!takes/prompts/
 third_party/
 .venv/
 .venv-video/

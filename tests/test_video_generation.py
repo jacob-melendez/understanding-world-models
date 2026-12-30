@@ -89,7 +89,7 @@ def cosmos(monkeypatch):
         return pipe
 
     monkeypatch.setattr(mod, "load_pipeline", load)
-    monkeypatch.setattr(mod, "negative_prompt", lambda mode: "bad")
+    monkeypatch.setattr(mod, "negative_prompt", lambda: "bad")
     return mod, calls, filt
 
 

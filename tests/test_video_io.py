@@ -1,5 +1,6 @@
 """Clip reading and geometry, on videos made with ffmpeg."""
 import importlib.util
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -101,15 +102,28 @@ def test_prepare_script_reports_bad_takes_and_resumes(tmp_path, capsys):
     a = tmp_path / "out" / "clips" / "one_A.npy"
     assert vio.load_clip(a).shape == (24, 480, 848, 3)
     assert vio.load_meta(a)["scene"] == "one"
+    (takes / "scenes.csv").write_text((takes / "scenes.csv").read_text() + "two,c.mov,d.mov,,,z\n")
+    assert prep.main([*args, "--scene", "1"]) == 1
+    assert "not filmed yet (2): c.mov, d.mov" in capsys.readouterr().err
     before = a.stat().st_mtime_ns
     encode(takes / "bad.mkv", counting(30, 90, 160), 24)
-    assert prep.main(args) == 0
+    assert prep.main([*args, "--scene", "0"]) == 0
     assert a.stat().st_mtime_ns == before  # untouched on the second run
 
 
-def test_scene_template_loads():
-    df = vio.load_scenes(ROOT / "docs" / "scenes_template.csv")
-    assert list(df.columns) == vio.SCENE_COLUMNS and len(df) >= 1
+def test_scene_list_and_captions_match():
+    df = vio.load_scenes(ROOT / "takes" / "scenes.csv")
+    assert list(df.columns) == vio.SCENE_COLUMNS
+    assert sorted(p.stem for p in (ROOT / "takes" / "prompts").glob("*.json")) == sorted(df["scene"])
+    guide = (ROOT / "takes" / "README.md").read_text()
+    for row in df.itertuples():
+        assert (row.take_a, row.take_b) == (f"{row.scene}_1.mov", f"{row.scene}_2.mov") and f"`{row.scene}`" in guide
+        c = json.loads((ROOT / "takes" / "prompts" / f"{row.scene}.json").read_text())
+        assert list(c) == ["subjects", "background_setting", "lighting", "aesthetics", "cinematography", "style_medium",
+                           "artistic_style", "context", "actions", "text_and_signage_elements", "segments", "transitions",
+                           "temporal_caption", "resolution", "aspect_ratio", "duration", "fps"]  # as in NVIDIA's example
+        assert c["resolution"] == {"W": vio.COSMOS_WIDTH, "H": vio.HEIGHT} and c["fps"] == vio.FPS
+        assert c["actions"][0]["description"] in row.prompt  # both models are told the same thing
 
 
 def test_save_clip_leaves_no_partial_files(tmp_path):

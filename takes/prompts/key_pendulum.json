@@ -1,0 +1,77 @@
+{
+  "subjects": [
+    {
+      "description": "A bunch of metal keys hanging from a string",
+      "appearance_details": "Shiny silver and brass keys",
+      "relationship": "Primary subject",
+      "location": "Center of frame",
+      "relative_size": "Small within frame",
+      "orientation": "",
+      "pose": "Hanging",
+      "action": "Swinging from side to side",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 0,
+      "number_of_legs": 0
+    }
+  ],
+  "background_setting": "In front of a full bookshelf.",
+  "lighting": {
+    "conditions": "Soft natural daylight from a window",
+    "direction": "From the left side",
+    "shadows": "Soft shadows on the surface next to the objects",
+    "illumination_effect": "Even, natural indoor light"
+  },
+  "aesthetics": {
+    "composition": "Simple composition with the main subject clearly visible",
+    "color_scheme": "Silver keys against colorful book spines",
+    "mood_atmosphere": "Calm and ordinary",
+    "patterns": "Rows of book spines"
+  },
+  "cinematography": {
+    "camera_motion": "Static camera on a tripod",
+    "framing": "Medium close-up",
+    "camera_angle": "Eye level",
+    "depth_of_field": "Deep",
+    "focus": "Everything in sharp focus",
+    "lens_focal_length": "26mm equivalent"
+  },
+  "style_medium": "Live-action video",
+  "artistic_style": "Realistic, unedited phone footage",
+  "context": "An everyday scene filmed for a video dataset",
+  "actions": [
+    {
+      "time": "0:00-0:02",
+      "description": "A bunch of keys on a string swings from left to right in front of a bookshelf"
+    },
+    {
+      "time": "0:02-0:04",
+      "description": "The keys swing back from right to left in a steady rhythm"
+    }
+  ],
+  "text_and_signage_elements": [],
+  "segments": [
+    {
+      "segment_index": 0,
+      "time_range": "0:00-0:04",
+      "description": "A bunch of keys on a string swings from left to right in front of a bookshelf. The keys swing back from right to left in a steady rhythm.",
+      "key_changes": "The keys swing back from right to left in a steady rhythm",
+      "camera": "Static camera on a tripod"
+    }
+  ],
+  "transitions": [],
+  "temporal_caption": "The video shows one continuous shot. A bunch of keys on a string swings from left to right in front of a bookshelf. The keys swing back from right to left in a steady rhythm. The motion is already under way in the first frame and continues to the last.",
+  "resolution": {
+    "W": 832,
+    "H": 480
+  },
+  "aspect_ratio": "16,9",
+  "duration": "3s",
+  "fps": 24
+}
