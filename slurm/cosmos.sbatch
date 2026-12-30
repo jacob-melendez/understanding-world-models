@@ -8,7 +8,7 @@
 #SBATCH --qos=gpu
 #SBATCH --gpus=1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=64G
+#SBATCH --mem=60G
 #SBATCH --time=01:30:00
 #SBATCH --array=0-19%4
 #SBATCH --output=logs/%x-%A_%a.out

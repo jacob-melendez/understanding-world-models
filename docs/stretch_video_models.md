@@ -43,16 +43,10 @@ weights, and two of them predate the withdrawal.
   smaller, but Cosmos 3 Nano uses its VAE, so any difference between those two comes from the generator and not the codec.
 
 ### 2. FarmShare's GPU has to be confirmed
-The [current FarmShare docs](https://docs.farmshare.stanford.edu/docs/slurm/) describe a `gpu` partition but don't name the card or its time limit.
-Search results for an earlier version of the docs list six nodes with four 48 GB L40S cards each. This plan assumes 48 GB. Check on the first login:
-
-```bash
-sinfo -p gpu -o "%P %N %G %l %D %t"
-```
-
-```bash
-scontrol show partition gpu; sacctmgr show qos gpu format=name,maxwall,maxtrespu%40,maxjobspu
-```
+Checked on the cluster on December 30, 2026: the `gpu` partition has 6 nodes with 4 GPUs, 64 CPUs and 256 GB each. A job can run for
+2 days, and one user can hold 4 GPUs, run 4 jobs and have 32 in the queue. The card itself is still to be confirmed.
+The [current FarmShare docs](https://docs.farmshare.stanford.edu/docs/slurm/) don't name it.
+Search results for an earlier version of the docs list six nodes with four 48 GB L40S cards each. This plan assumes 48 GB. `slurm/check.sh` prints all of this.
 
 48 GB is enough without quantization, but not with much to spare. One
 [published L40S run](https://dev.classmethod.jp/articles/nvidia-cosmos-3-nano-aws-l40s-g6e-xlarge/) of Cosmos 3 Nano reportedly
@@ -248,7 +242,8 @@ sbatch --array=0 slurm/codec.sbatch
 sbatch --array=0 slurm/mochi.sbatch
 ```
 
-**Full run**, 20 scenes. Submit `chain` after `continue` has finished: it starts from those clips.
+**Full run**, 20 scenes. Each line queues 20 jobs and the limit is 32, so submit the next one once 8 of them have finished.
+Submit `chain` after `continue` has finished: it starts from those clips.
 
 ```bash
 MODE=continue sbatch slurm/cosmos.sbatch --seeds 0 1 2
