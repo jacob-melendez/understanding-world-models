@@ -42,13 +42,12 @@ weights, and two of them predate the withdrawal.
 - **Fallback:** [`Wan-AI/Wan2.2-TI2V-5B-Diffusers`](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers). It is
   smaller, but Cosmos 3 Nano uses its VAE, so any difference between those two comes from the generator and not the codec.
 
-### 2. FarmShare's GPU has to be confirmed
-Checked on the cluster on December 30, 2026: the `gpu` partition has 6 nodes with 4 GPUs, 64 CPUs and 256 GB each. A job can run for
-2 days, and one user can hold 4 GPUs, run 4 jobs and have 32 in the queue. The card itself is still to be confirmed.
-The [current FarmShare docs](https://docs.farmshare.stanford.edu/docs/slurm/) don't name it.
-Search results for an earlier version of the docs list six nodes with four 48 GB L40S cards each. This plan assumes 48 GB. `slurm/check.sh` prints all of this.
+### 2. FarmShare's GPU
+Checked on the cluster on December 30, 2026: the `gpu` partition has 6 nodes, each with 4 **NVIDIA L40S** cards (46,068 MiB usable, driver
+595.112, CUDA 13.2), 64 CPUs and 256 GB. A job can run for 2 days, and one user can hold 4 GPUs, run 4 jobs and have 32 in the
+queue. `slurm/check.sh` prints all of this.
 
-48 GB is enough without quantization, but not with much to spare. One
+That should be enough without quantization, but not with much to spare. One
 [published L40S run](https://dev.classmethod.jp/articles/nvidia-cosmos-3-nano-aws-l40s-g6e-xlarge/) of Cosmos 3 Nano reportedly
 peaked at 43.7 GB and took 102 s (704×1280, 45 frames, 30 steps); we saw this only in a search summary.
 
@@ -128,7 +127,7 @@ resampled to 30 fps without inventing frames, so each clip keeps its own rate an
 ## Phases
 
 ### Phase 0: access and data (no GPU)
-- [ ] Log in to `login.farmshare.stanford.edu` and run `slurm/check.sh` (appendix).
+- [x] Log in to `login.farmshare.stanford.edu` and run `slurm/check.sh` (appendix).
 - [ ] On Hugging Face, accept the terms of [`nvidia/Cosmos-1.0-Guardrail`](https://huggingface.co/nvidia/Cosmos-1.0-Guardrail)
   (gated), and create a read token.
 - [ ] Record the 40 takes ([filming guide](../takes/README.md)) and copy them to scratch through `dtn.farmshare.stanford.edu`.
@@ -190,7 +189,7 @@ rollouts first, then go from 3 seeds to 2. The seed control needs 2.
 ## Risks
 | Risk | Response |
 |---|---|
-| The GPU has less than 48 GB | CPU offloading; then fewer frames. Never quantize |
+| A model needs more than the 45 GiB on the card | CPU offloading; then fewer frames. Never quantize |
 | Long GPU queue | Short one-clip array tasks, which Slurm can fit into gaps |
 | Mochi mirror disappears or fails its hashes | Switch to Wan 2.2 5B |
 | Cosmos ignores the clip and drifts at once | Report it; the seed control shows whether this is ordinary uncertainty |
@@ -204,7 +203,7 @@ rollouts first, then go from 3 seeds to 2. The seed control needs 2.
 git clone https://github.com/jacob-melendez/understanding-world-models.git && cd understanding-world-models && bash slurm/check.sh
 ```
 
-**Setup** (login node). Installs the environment, downloads about 80 GB of weights to scratch, and checks Mochi's hashes. It asks for your
+**Setup** (on an interactive node, see the top of the script). Installs the environment, downloads about 80 GB of weights to scratch, and checks Mochi's hashes. It asks for your
 Hugging Face token. Paths are set in `slurm/common.sh`.
 
 ```bash
@@ -218,7 +217,11 @@ source slurm/common.sh && source "$VENV/bin/activate" && pytest tests/test_video
 ```
 
 **Clips.** `takes/scenes.csv` lists the videos, and `takes/prompts/{scene}.json` holds Cosmos's captions. Copy `takes/` to `$WORK/takes` first (see the [filming guide](../takes/README.md)).
-Needs ffmpeg, so it may be easier to run this on a laptop and copy `clips/` over.
+Needs ffmpeg, which is a module on FarmShare:
+
+```bash
+module load llvm/20.1.8 ffmpeg/7.1
+```
 
 ```bash
 source slurm/common.sh && source "$VENV/bin/activate"

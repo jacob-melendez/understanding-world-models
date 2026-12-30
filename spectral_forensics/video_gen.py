@@ -36,10 +36,18 @@ MOCHI_FILES = [*MOCHI_SHA256, "model_index.json", "*/config.json", "scheduler/*"
 def download() -> None:
     """Fetch both models and the safety filter into the Hugging Face cache (HF_HOME), and check Mochi's hashes.
     Used by slurm/setup.sh."""
-    from cosmos_guardrail import CosmosSafetyChecker
-    from huggingface_hub import snapshot_download
+    from huggingface_hub import auth_check, snapshot_download
+    from huggingface_hub.errors import HfHubHTTPError
 
-    CosmosSafetyChecker()  # downloads its own models; first, because it fails at once if the terms weren't accepted
+    gated = "nvidia/Cosmos-1.0-Guardrail"
+    try:
+        auth_check(gated)
+    except HfHubHTTPError as e:
+        raise SystemExit(f"No access to {gated}: accept its terms at https://huggingface.co/{gated} with the account you logged "
+                         f"in with, then run this again.\n({type(e).__name__}: {str(e).splitlines()[0]})") from None
+    from cosmos_guardrail import CosmosSafetyChecker
+
+    CosmosSafetyChecker()  # downloads its own models
     print(snapshot_download(COSMOS_REPO, revision=COSMOS_REV))
     print(snapshot_download(MOCHI_REPO, revision=MOCHI_REV, allow_patterns=MOCHI_FILES))
     for part in ("transformer", "text_encoder", "vae"):
