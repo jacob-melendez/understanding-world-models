@@ -1,0 +1,77 @@
+{
+  "subjects": [
+    {
+      "description": "The crown of a leafy tree",
+      "appearance_details": "Dense green leaves on thin branches",
+      "relationship": "Primary subject",
+      "location": "Center of frame",
+      "relative_size": "Large within frame",
+      "orientation": "",
+      "pose": "",
+      "action": "Swaying in the wind",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 0,
+      "number_of_legs": 0
+    }
+  ],
+  "background_setting": "A pale overcast sky behind the tree.",
+  "lighting": {
+    "conditions": "Overcast natural daylight",
+    "direction": "Diffuse light from the whole sky",
+    "shadows": "Faint, soft shadows",
+    "illumination_effect": "Even, natural outdoor light"
+  },
+  "aesthetics": {
+    "composition": "Simple composition with the main subject clearly visible",
+    "color_scheme": "Green leaves against a pale sky",
+    "mood_atmosphere": "Calm and ordinary",
+    "patterns": "Dense leaf texture"
+  },
+  "cinematography": {
+    "camera_motion": "Static camera on a tripod",
+    "framing": "Medium shot of the tree crown",
+    "camera_angle": "Low angle, looking up",
+    "depth_of_field": "Deep",
+    "focus": "Everything in sharp focus",
+    "lens_focal_length": "26mm equivalent"
+  },
+  "style_medium": "Live-action video",
+  "artistic_style": "Realistic, unedited phone footage",
+  "context": "An everyday scene filmed for a video dataset",
+  "actions": [
+    {
+      "time": "0:00-0:02",
+      "description": "The leaves and thin branches of a tree sway in the wind"
+    },
+    {
+      "time": "0:02-0:04",
+      "description": "A stronger gust moves the branches and they swing back"
+    }
+  ],
+  "text_and_signage_elements": [],
+  "segments": [
+    {
+      "segment_index": 0,
+      "time_range": "0:00-0:04",
+      "description": "The leaves and thin branches of a tree sway in the wind. A stronger gust moves the branches and they swing back.",
+      "key_changes": "A stronger gust moves the branches and they swing back",
+      "camera": "Static camera on a tripod"
+    }
+  ],
+  "transitions": [],
+  "temporal_caption": "The video shows one continuous shot. The leaves and thin branches of a tree sway in the wind. A stronger gust moves the branches and they swing back. The motion is already under way in the first frame and continues to the last.",
+  "resolution": {
+    "W": 832,
+    "H": 480
+  },
+  "aspect_ratio": "16,9",
+  "duration": "3s",
+  "fps": 24
+}

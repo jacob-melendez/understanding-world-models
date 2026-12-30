@@ -1,0 +1,97 @@
+{
+  "subjects": [
+    {
+      "description": "A white ceramic mug",
+      "appearance_details": "Glazed white surface with a round handle",
+      "relationship": "Primary subject",
+      "location": "Center of frame",
+      "relative_size": "Medium within frame",
+      "orientation": "",
+      "pose": "",
+      "action": "Sliding across the desk",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 0,
+      "number_of_legs": 0
+    },
+    {
+      "description": "A person's hand",
+      "appearance_details": "Natural skin, plain sleeves, no jewellery. Only hands and forearms are visible",
+      "relationship": "Moves the primary subject",
+      "location": "Entering from the edge of the frame",
+      "relative_size": "Medium within frame",
+      "orientation": "",
+      "pose": "Reaching into the frame",
+      "action": "Pushing the mug back and forth",
+      "state_changes": "",
+      "clothing": "",
+      "expression": "",
+      "gender": "",
+      "age": "",
+      "skin_tone_and_texture": "",
+      "facial_features": "",
+      "number_of_subjects": 1,
+      "number_of_arms": 1,
+      "number_of_legs": 0
+    }
+  ],
+  "background_setting": "A wooden desk with visible grain, with a notebook and a pen at the back.",
+  "lighting": {
+    "conditions": "Soft natural daylight from a window",
+    "direction": "From the left side",
+    "shadows": "Soft shadows on the surface next to the objects",
+    "illumination_effect": "Even, natural indoor light"
+  },
+  "aesthetics": {
+    "composition": "Simple composition with the main subject clearly visible",
+    "color_scheme": "Warm brown wood, white mug",
+    "mood_atmosphere": "Calm and ordinary",
+    "patterns": "Wood grain"
+  },
+  "cinematography": {
+    "camera_motion": "Static camera on a tripod",
+    "framing": "Medium close-up of the desk",
+    "camera_angle": "Slightly high angle",
+    "depth_of_field": "Deep",
+    "focus": "Everything in sharp focus",
+    "lens_focal_length": "26mm equivalent"
+  },
+  "style_medium": "Live-action video",
+  "artistic_style": "Realistic, unedited phone footage",
+  "context": "An everyday scene filmed for a video dataset",
+  "actions": [
+    {
+      "time": "0:00-0:02",
+      "description": "A hand slides a white mug across a wooden desk from left to right"
+    },
+    {
+      "time": "0:02-0:04",
+      "description": "The hand keeps hold of the mug and slides it back from right to left"
+    }
+  ],
+  "text_and_signage_elements": [],
+  "segments": [
+    {
+      "segment_index": 0,
+      "time_range": "0:00-0:04",
+      "description": "A hand slides a white mug across a wooden desk from left to right. The hand keeps hold of the mug and slides it back from right to left.",
+      "key_changes": "The hand keeps hold of the mug and slides it back from right to left",
+      "camera": "Static camera on a tripod"
+    }
+  ],
+  "transitions": [],
+  "temporal_caption": "The video shows one continuous shot. A hand slides a white mug across a wooden desk from left to right. The hand keeps hold of the mug and slides it back from right to left. The motion is already under way in the first frame and continues to the last.",
+  "resolution": {
+    "W": 832,
+    "H": 480
+  },
+  "aspect_ratio": "16,9",
+  "duration": "3s",
+  "fps": 24
+}
