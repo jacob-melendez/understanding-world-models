@@ -146,6 +146,7 @@ resampled to 30 fps without inventing frames, so each clip keeps its own rate an
 | `scripts/13_vae_roundtrip.py` | Codec control |
 | `scripts/14_video_metrics.py` | Paired and reference-free metrics, controls, tests and verdicts |
 | `scripts/15_figures_video.py` | The two figures |
+| `scripts/16_pilot_report.py` | Checks the pilot clips before the full run |
 | `scripts/dev_synthetic_clips.py` | Synthetic clips with a known failure, to test scripts 14 and 15 |
 | `slurm/` | `setup.sh`, and one job array per generation script |
 
@@ -159,7 +160,7 @@ models, and the codec control with the real VAEs on a small crop.
 Not tested yet, because it needs the cluster: GPU memory, speed, real output quality, and submitting the Slurm jobs.
 
 ### Phase 2: pilot (about 2 GPU-hours)
-One scene through every script (`--array=0`, see the appendix). Each clip's `.json` file records its peak memory and seconds. Use them to update the budget and the time limits.
+One scene through every script (`--array=0`, see the appendix), then `scripts/16_pilot_report.py`. Each clip's `.json` file records its peak memory and seconds. Use them to update the budget and the time limits.
 
 **Gate, before the full run:**
 - [ ] Peak memory fits without quantization.
@@ -243,6 +244,12 @@ sbatch --array=0 slurm/codec.sbatch
 
 ```bash
 sbatch --array=0 slurm/mochi.sbatch
+```
+
+When they have finished, check every clip. The report covers memory, time, alignment and the safety filter:
+
+```bash
+python scripts/16_pilot_report.py --root "$ROOT"
 ```
 
 **Full run**, 20 scenes. Each line queues 20 jobs and the limit is 32, so submit the next one once 8 of them have finished.

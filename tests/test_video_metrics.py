@@ -136,3 +136,18 @@ def test_known_failures_are_diagnosed(failure, verdict, seeds, frames, tmp_path)
     assert (root / "figures/fig_video_power.png").stat().st_size > 10_000
     with pytest.raises(SystemExit):  # synthetic numbers must never land in the committed results
         metrics.main(["--root", str(root), "--out", str(ROOT / "results" / "video")])
+
+
+def test_pilot_report_catches_misaligned_and_filtered_clips(tmp_path, capsys):
+    report = script("16_pilot_report.py")
+    rng = np.random.default_rng(4)
+    real = np.repeat(rng.integers(0, 256, (20, 60, 53, 3), dtype=np.uint8), 8, 1).repeat(16, 2)
+    vio.save_clip(tmp_path / "clips/s_A.npy", real, {"fps": 24})
+    vio.save_clip(tmp_path / "codec/cosmos/s_A.npy", vio.cosmos_width(real) // 2 * 2, {"fps": 24})
+    gen = lambda x, **k: vio.save_clip(tmp_path / "gen/cosmos_continue/s_s0.npy", vio.cosmos_width(x) // 2 * 2, {"fps": 24, **k})  # noqa: E731
+    gen(real)
+    assert report.main(["--root", str(tmp_path)]) and (tmp_path / "pilot/s.png").exists()
+    gen(real[1:])  # one frame late
+    assert not report.main(["--root", str(tmp_path)]) and "NOT ALIGNED" in capsys.readouterr().out
+    gen(real, filter_changed=True)
+    assert not report.main(["--root", str(tmp_path)])

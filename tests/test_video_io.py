@@ -81,10 +81,35 @@ def test_bad_takes_are_refused(tmp_path):
         vio.read_video(encode(tmp_path / "30.mkv", small, 30), 0.5)
     with pytest.raises(ValueError, match="portrait"):
         vio.read_video(encode(tmp_path / "p.mkv", counting(24, 160, 90), 24), 0.5)
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        vio.read_video(tmp_path / "p.mkv", 0.5, center_y=62)
     with pytest.raises(ValueError, match="too short"):
         vio.read_video(encode(tmp_path / "s.mkv", small, 24), 2.0)
     with pytest.raises(RuntimeError):
         vio.read_video(tmp_path / "missing.mkv", 1.0)
+
+
+@needs_ffmpeg
+@pytest.mark.filterwarnings("ignore:.*4K hides")
+def test_portrait_strip_is_cut_where_asked(tmp_path):
+    """Each row holds its own height in the picture, so the mean of the strip is its center."""
+    x = np.broadcast_to(np.linspace(0, 255, 1600).round().astype(np.uint8)[None, :, None, None], (2, 1600, 848, 3)).copy()
+    p = encode(tmp_path / "p.mkv", x, 24)
+    for center, want in ((0.62, 0.62), (0.3, 0.3), (0.0, 0.15), (1.0, 0.85)):  # the strip is 0.3 high and stays inside
+        got, _ = vio.read_video(p, 1 / 24, center_y=center)
+        assert got.shape == (1, 480, 848, 3) and got.mean() / 255 == pytest.approx(want, abs=0.005)
+
+
+@needs_ffmpeg
+@pytest.mark.filterwarnings("ignore:.*4K hides")
+def test_frames_cut_by_trimming_are_not_counted(tmp_path):
+    """A stream copy from between keyframes keeps the earlier frames in the file and marks them as cut, like a phone's trim."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=4", "-c:v", "libx264", "-g", "48",
+                    "-pix_fmt", "yuv420p", str(tmp_path / "full.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1.5", "-i", str(tmp_path / "full.mp4"), "-c", "copy",
+                    str(tmp_path / "cut.mp4")], check=True)
+    info = vio.probe(tmp_path / "cut.mp4")
+    assert info["n_frames"] == 60 and info["fps"] == pytest.approx(24, abs=0.01)
 
 
 @needs_ffmpeg
@@ -113,11 +138,11 @@ def test_prepare_script_reports_bad_takes_and_resumes(tmp_path, capsys):
 
 def test_scene_list_and_captions_match():
     df = vio.load_scenes(ROOT / "takes" / "scenes.csv")
-    assert list(df.columns) == vio.SCENE_COLUMNS
+    assert set(df.columns) == {*vio.SCENE_COLUMNS, "center_y"}
     assert sorted(p.stem for p in (ROOT / "takes" / "prompts").glob("*.json")) == sorted(df["scene"])
     guide = (ROOT / "takes" / "README.md").read_text()
-    for row in df.itertuples():
-        assert (row.take_a, row.take_b) == (f"{row.scene}_1.mov", f"{row.scene}_2.mov") and f"`{row.scene}`" in guide
+    for n, row in enumerate(df.itertuples(), 1):
+        assert (row.take_a, row.take_b) == (f"{row.scene}_1.mov", f"{row.scene}_2.mov") and f"| {n} | `{row.scene}` |" in guide
         c = json.loads((ROOT / "takes" / "prompts" / f"{row.scene}.json").read_text())
         assert list(c) == ["subjects", "background_setting", "lighting", "aesthetics", "cinematography", "style_medium",
                            "artistic_style", "context", "actions", "text_and_signage_elements", "segments", "transitions",

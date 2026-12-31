@@ -2,7 +2,7 @@
   "subjects": [
     {
       "description": "A white ceramic mug",
-      "appearance_details": "Glazed white surface with a round handle",
+      "appearance_details": "Glazed white surface with dark lettering and a round handle on the right",
       "relationship": "Primary subject",
       "location": "Center of frame",
       "relative_size": "Medium within frame",
@@ -21,13 +21,13 @@
       "number_of_legs": 0
     },
     {
-      "description": "A person's hand",
-      "appearance_details": "Natural skin, plain sleeves, no jewellery. Only hands and forearms are visible",
+      "description": "A person's right hand and bare forearm",
+      "appearance_details": "Natural skin. Only the hand and forearm are visible",
       "relationship": "Moves the primary subject",
-      "location": "Entering from the edge of the frame",
+      "location": "Entering from the left edge of the frame",
       "relative_size": "Medium within frame",
       "orientation": "",
-      "pose": "Reaching into the frame",
+      "pose": "Gripping the mug around its body",
       "action": "Pushing the mug back and forth",
       "state_changes": "",
       "clothing": "",
@@ -41,12 +41,12 @@
       "number_of_legs": 0
     }
   ],
-  "background_setting": "A wooden desk with visible grain, with a notebook and a pen at the back.",
+  "background_setting": "A wooden desk with visible grain, with a lined notepad and a black pen at the back.",
   "lighting": {
-    "conditions": "Soft natural daylight from a window",
-    "direction": "From the left side",
-    "shadows": "Soft shadows on the surface next to the objects",
-    "illumination_effect": "Even, natural indoor light"
+    "conditions": "Soft yellow light from an overhead lamp",
+    "direction": "From above",
+    "shadows": "Soft shadow on the desk around the mug",
+    "illumination_effect": "Warm, even indoor light"
   },
   "aesthetics": {
     "composition": "Simple composition with the main subject clearly visible",

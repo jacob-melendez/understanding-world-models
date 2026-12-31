@@ -1,7 +1,7 @@
 # Filming guide: 20 scenes, two takes each
 
-`scenes.csv` lists the scenes, and `prompts/` holds the caption that Cosmos gets for each. Save the videos in this folder under the names below.
-They stay out of git. **Start with `desk_cup` alone**: one scene is enough for the pilot.
+`scenes.csv` lists the scenes, and `prompts/` holds the caption that Cosmos gets for each. Save the videos in this folder.
+Git ignores them; don't force-add them. **Start with `desk_cup` alone**: one scene is enough for the pilot.
 
 ## Camera settings
 - **Landscape, 4K, 24 fps, HDR off.** The prepare script rejects HDR, portrait and other frame rates (48 and 120 fps are fine).
@@ -18,6 +18,8 @@ They stay out of git. **Start with `desk_cup` alone**: one scene is enough for t
   has to be under way by then. Repeat the action for the whole take. Slow to medium speed is best.
 - **Two takes, same framing.** Don't move the tripod between them. Just start the action again, or wait a minute for wind and water.
   For the moving-camera scenes, start the second take somewhere else along the path.
+- **Turn off location** for the camera, or keep the videos out of anything public: phones store GPS coordinates in every clip.
+  On an iPhone: *Settings → Privacy & Security → Location Services → Camera → Never*.
 - **No faces, no readable licence plates, no other private information.** Hands are fine. FarmShare doesn't allow personal data, and Cosmos's
   safety filter pixelates faces, which would spoil the clip.
 - Prefer daylight and textured objects and backgrounds. A blank wall has no fine detail to lose.
@@ -49,11 +51,16 @@ too, or the model is told to draw something else.
 | 19 | `facade_pan` | A sandstone building with arches | Slow pan, left to right |
 | 20 | `path_walk` | An empty footpath | Handheld, walking forward |
 
-Save each scene as `{scene}_1.mov` and `{scene}_2.mov`. For another extension, edit `scenes.csv`.
+Save each scene as `{scene}_1.mov` and `{scene}_2.mov`, for example `desk_cup_1.mov`. For another extension, edit `scenes.csv`.
 
 ## After filming
-In `scenes.csv`, set `start_a` and `start_b` to the second where the first sentence of the prompt begins, for example the start of a push to
-the right. Leave 16 s after it. Then check the files (needs ffmpeg):
+In `scenes.csv`:
+- `start_a`: the second in take 1 where the first sentence of the prompt begins, for example the start of a push to the right. Leave 16 s after it.
+  Take 2 only sets the chance level, so `start_b` can stay 0.
+- `center_y`: only for portrait takes. It cuts out a landscape strip centered at this height, from 0 (top) to 1 (bottom). Landscape is
+  better, because it leaves more pixels to average away the camera's compression.
+
+Then check the files (needs ffmpeg). Scenes count from 0 here, so scene 1 is `--scene 0`:
 
 ```bash
 python scripts/10_prepare_clips.py --scenes takes/scenes.csv --root data/video --scene 0

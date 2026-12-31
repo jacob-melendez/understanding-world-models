@@ -1,4 +1,5 @@
 # large / local
+.DS_Store
 data/
 takes/*
 !takes/README.md
