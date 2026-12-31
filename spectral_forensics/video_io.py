@@ -99,7 +99,7 @@ def faster(clip: np.ndarray, n: int, rate: float = 1.25) -> np.ndarray:
 # --------------------------------------------------------------------------------------------- reading video
 def probe(path: str | Path) -> dict:
     """Frame rate, displayed size, colour transfer and timing regularity of a video file."""
-    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-show_entries", "packet=pts_time",
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-show_entries", "packet=pts_time,flags",
            "-of", "json", str(path)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
@@ -112,7 +112,8 @@ def probe(path: str | Path) -> dict:
     w, h = int(s["width"]), int(s["height"])
     if abs(rot) % 180 == 90:
         w, h = h, w
-    pts = np.sort([float(p["pts_time"]) for p in d.get("packets", []) if "pts_time" in p])
+    # Trimming a video on a phone keeps the cut frames in the file, flagged D (discard). Players and ffmpeg skip them.
+    pts = np.sort([float(p["pts_time"]) for p in d.get("packets", []) if "pts_time" in p and "D" not in p.get("flags", "")])
     gaps = np.diff(pts)
     # Average over the file, not the container's nominal rate, which phones often get wrong.
     fps = 1.0 / gaps.mean() if gaps.size else float(Fraction(s.get("avg_frame_rate", "0/1")))
@@ -123,28 +124,35 @@ def probe(path: str | Path) -> dict:
             "uneven": float(np.mean(np.abs(gaps - med) > 0.25 * med)) if gaps.size else 0.0}
 
 
-def read_video(path: str | Path, seconds: float, start: float = 0.0) -> tuple[np.ndarray, dict]:
+def read_video(path: str | Path, seconds: float, start: float = 0.0, center_y: float | None = None) -> tuple[np.ndarray, dict]:
     """Read ``seconds`` of a video from ``start`` as uint8 [T, 480, 848, 3] at 24 fps. Returns (frames, info).
 
     The source must run at 24 fps or a whole multiple of it, so frames are kept or dropped but never invented. HDR and
-    portrait videos are refused: HDR stores brightness on a different curve, which changes the spectrum.
+    portrait videos are refused: HDR stores brightness on a different curve, which changes the spectrum. A portrait video can
+    be used if ``center_y`` says where to cut a landscape strip of full width: 0 is the top of the picture and 1 the bottom.
     """
     info = probe(path)
     if info["transfer"] in _HDR_TRANSFERS:
         raise ValueError(f"{path} is HDR ({info['transfer']}). Turn HDR video off in the camera settings and film it again.")
-    if info["width"] < info["height"]:
-        raise ValueError(f"{path} is portrait. Film in landscape.")
+    if center_y is not None and not 0 <= center_y <= 1:
+        raise ValueError(f"center_y must lie between 0 and 1, not {center_y}")
+    if info["width"] < info["height"] and center_y is None:
+        raise ValueError(f"{path} is portrait. Film in landscape, or set center_y in scenes.csv to cut out a landscape strip.")
     step = round(info["fps"] / FPS)
     if step < 1 or abs(info["fps"] / FPS - step) > 0.01:
         raise ValueError(f"{path} runs at {info['fps']:.2f} fps. Film at {FPS} fps (or a multiple such as 48 or 120).")
     if info["uneven"] > 0.01:
         warnings.warn(f"{path}: {info['uneven']:.0%} of the frames are unevenly timed; the temporal spectrum may suffer")
-    if info["height"] < 2160:
+    if min(info["width"], info["height"]) < 2160:
         warnings.warn(f"{path}: only {info['width']}×{info['height']}; 4K hides camera compression better")
 
     n = int(round(seconds * FPS))
     aspect = f"{WIDTH}/{HEIGHT}"
-    vf = (f"crop=w='min(iw,ih*{aspect})':h='min(ih,iw/({aspect}))',select='not(mod(n\\,{step}))',"
+    y = 0.5
+    if center_y is not None:  # crop's y as a fraction of the free height, kept inside the picture
+        strip = min(info["height"], info["width"] * HEIGHT / WIDTH) / info["height"]
+        y = float(np.clip((center_y - strip / 2) / (1 - strip), 0, 1)) if strip < 1 else 0.5
+    vf = (f"crop=w='min(iw,ih*{aspect})':h='min(ih,iw/({aspect}))':y='(ih-oh)*{y}',select='not(mod(n\\,{step}))',"
           f"scale={WIDTH}:{HEIGHT}:flags=area+accurate_rnd+full_chroma_int+full_chroma_inp")
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", str(start), "-i", str(path), "-map", "0:v:0", "-vf", vf,
            "-fps_mode", "passthrough", "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -154,11 +162,12 @@ def read_video(path: str | Path, seconds: float, start: float = 0.0) -> tuple[np
     frames = np.frombuffer(r.stdout, np.uint8).reshape(-1, HEIGHT, WIDTH, 3)
     if frames.shape[0] < n:
         raise ValueError(f"{path}: wanted {n} frames from {start} s, got {frames.shape[0]}. The take is too short.")
-    return frames, {**info, "source": Path(path).name, "start": start, "step": step, "clip_fps": FPS}
+    return frames, {**info, "source": Path(path).name, "start": start, "center_y": center_y, "step": step, "clip_fps": FPS}
 
 
 def load_scenes(csv: str | Path) -> pd.DataFrame:
-    """The scene list. Columns: SCENE_COLUMNS; start_a / start_b (seconds) may be empty."""
+    """The scene list. Columns: SCENE_COLUMNS and optionally center_y, for portrait takes; start_a, start_b (seconds) and
+    center_y may be empty."""
     df = pd.read_csv(csv, dtype={"scene": str, "take_a": str, "take_b": str, "prompt": str}, comment="#")
     missing = [c for c in SCENE_COLUMNS if c not in df.columns]
     if missing:
@@ -168,5 +177,8 @@ def load_scenes(csv: str | Path) -> pd.DataFrame:
     bad = [s for s in df["scene"] if not s.replace("_", "").replace("-", "").isalnum()]
     if bad:
         raise ValueError(f"{csv}: use letters, digits, - and _ in scene names, not {bad}")
+    if "center_y" not in df:
+        df["center_y"] = np.nan
+    df["center_y"] = df["center_y"].astype(float)
     df[["start_a", "start_b"]] = df[["start_a", "start_b"]].fillna(0.0).astype(float)
     return df
