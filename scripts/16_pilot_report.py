@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 
 from spectral_forensics import video_io as vio
 
+EXPECTED = ("codec/cosmos", "codec/mochi", "gen/cosmos_continue", "gen/mochi_text")
 CTX, SHOWN, W, H = 5, (0.0, 0.5, 1.0, 2.0, 2.7, 3.7), 318, 180
 
 
@@ -36,6 +37,7 @@ def main(argv=None) -> bool:
         A = vio.load_clip(real)
         codec = a.root / "codec" / "cosmos" / f"{scene}_A.npy"
         clips = [real, *sorted((a.root / "codec").glob(f"*/{scene}_A.npy")), *sorted((a.root / "gen").glob(f"*/{scene}_s*.npy"))]
+        missing = [e for e in EXPECTED if not any(str(p.parent).endswith(e) for p in clips)]
         rows = []
         for p in clips:
             x, m, notes = vio.load_clip(p), vio.load_meta(p), []
@@ -57,6 +59,9 @@ def main(argv=None) -> bool:
             fps = m.get("fps", vio.FPS)
             strip = [Image.fromarray(np.asarray(x[min(round(s * fps), x.shape[0] - 1)])).resize((W, H)) for s in SHOWN]
             rows.append((name, strip))
+        if missing:
+            lines.append(f"{scene}: MISSING {', '.join(missing)}")
+            good = False
         sheet = Image.new("RGB", (W * len(SHOWN), (H + 14) * len(rows)), "white")
         draw = ImageDraw.Draw(sheet)
         for i, (name, strip) in enumerate(rows):

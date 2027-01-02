@@ -55,7 +55,8 @@ peaked at 43.7 GB and took 102 s (704×1280, 45 frames, 30 steps); we saw this o
 |---|---|---|
 | CPU offloading | No. It only moves weights | Yes, if memory runs out |
 | FP8 or 4-bit quantization | Yes | Never |
-| VAE tiling | Can leave seams at tile edges | Only if the decode fails, and then in the VAE control too |
+| VAE tiling | Can leave seams at tile edges | Never needed |
+| Mochi VAE a few frames at a time | No, only rounding. Its convolutions are causal, so each piece can continue from the last | Yes: a whole clip at once ran out of memory in the pilot |
 | bf16 VAE decode | Rounding is about as coarse as 8-bit pixels | Avoid: decode in fp32, for both models |
 
 ### 3. FarmShare's rules
