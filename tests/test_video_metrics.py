@@ -143,6 +143,8 @@ def test_pilot_report_catches_misaligned_and_filtered_clips(tmp_path, capsys):
     rng = np.random.default_rng(4)
     real = np.repeat(rng.integers(0, 256, (20, 60, 53, 3), dtype=np.uint8), 8, 1).repeat(16, 2)
     vio.save_clip(tmp_path / "clips/s_A.npy", real, {"fps": 24})
+    for other in ("codec/mochi/s_A.npy", "gen/mochi_text/s_s0.npy"):
+        vio.save_clip(tmp_path / other, real, {"fps": 24})
     vio.save_clip(tmp_path / "codec/cosmos/s_A.npy", vio.cosmos_width(real) // 2 * 2, {"fps": 24})
     gen = lambda x, **k: vio.save_clip(tmp_path / "gen/cosmos_continue/s_s0.npy", vio.cosmos_width(x) // 2 * 2, {"fps": 24, **k})  # noqa: E731
     gen(real)
@@ -151,3 +153,6 @@ def test_pilot_report_catches_misaligned_and_filtered_clips(tmp_path, capsys):
     assert not report.main(["--root", str(tmp_path)]) and "NOT ALIGNED" in capsys.readouterr().out
     gen(real, filter_changed=True)
     assert not report.main(["--root", str(tmp_path)])
+    gen(real)
+    (tmp_path / "gen/mochi_text/s_s0.npy").unlink()
+    assert not report.main(["--root", str(tmp_path)]) and "MISSING gen/mochi_text" in capsys.readouterr().out

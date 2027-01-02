@@ -69,7 +69,6 @@ def main(argv=None) -> None:
     ap.add_argument("--steps", type=int, default=64)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--vae-dtype", choices=["float32", "bfloat16"], default="float32")
-    ap.add_argument("--tiling", action="store_true", help="decode in tiles; only if memory runs out (can leave seams)")
     a = ap.parse_args(argv)
     if (a.num_frames - 1) % 6:
         ap.error("--num-frames must be 6k + 1")
@@ -112,15 +111,13 @@ def main(argv=None) -> None:
 
         todo = [(s, k) for s, k in jobs if not (gen / f"{s}_s{k}.npy").exists()]
         vae = load_vae(a.vae_dtype).to(a.device) if todo else None
-        if vae is not None and a.tiling:
-            vae.enable_tiling()
         for s, k in todo:
             saved = torch.load(lat / f"{s}_s{k}.pt")
             with vg.Run(a.device) as run:
                 z = denormalise(saved["latents"].to(a.device), vae.config).to(vae.dtype)
-                video = vae.decode(z, return_dict=False)[0].float()
+                video = vg.mochi_decode(vae, z).float()
                 frames = vg.to_uint8(VideoProcessor(vae_scale_factor=8).postprocess_video(video, output_type="pil")[0])
-            meta = {**saved["meta"], "vae_dtype": a.vae_dtype, "tiling": a.tiling, "filter_changed": False,
+            meta = {**saved["meta"], "vae_dtype": a.vae_dtype, "filter_changed": False,
                     "decode_seconds": run.meta["seconds"], "decode_peak_gb": run.meta.get("peak_gb")}
             vio.save_clip(gen / f"{s}_s{k}.npy", frames, meta)
             print(f"{s}_s{k}.npy: {frames.shape}, decoded in {run.meta['seconds']} s", flush=True)

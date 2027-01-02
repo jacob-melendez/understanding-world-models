@@ -254,3 +254,27 @@ def test_mochi_file_list_covers_what_the_loaders_open():
     unused = ["dit.safetensors", "transformer/diffusion_pytorch_model-00001-of-00005.safetensors",
               "text_encoder/model-00001-of-00002.safetensors", "vae/diffusion_pytorch_model.bf16.safetensors"]
     assert not any(fnmatch(f, p) for f in unused for p in vg.MOCHI_FILES)
+
+
+def test_mochi_vae_in_pieces_equals_the_whole_clip():
+    """The pilot ran out of memory on whole clips. Real weights if they are in the cache, random ones otherwise."""
+    from diffusers import AutoencoderKLMochi
+
+    torch.manual_seed(0)
+    try:
+        vae = script("12_generate_mochi.py").load_vae("float32")
+    except Exception:
+        vae = AutoencoderKLMochi(encoder_block_out_channels=(32,) * 4, decoder_block_out_channels=(32,) * 4, layers_per_block=(1,) * 5)
+    yy, xx = torch.meshgrid(torch.arange(32) / 32, torch.arange(40) / 40, indexing="ij")
+    x = torch.stack([torch.sin(6 * xx + 5 * yy * c + t / 3) for c in range(1, 4) for t in range(19)]).view(3, 19, 32, 40)[None]
+    x = (x + 0.1 * torch.randn_like(x)).clamp(-1, 1)
+    with torch.no_grad():
+        z = vae.encode(x).latent_dist.mode()
+        y = vae.decode(z).sample
+        for n in (1, 7):
+            torch.testing.assert_close(vg.mochi_encode(vae, x, n), z, atol=2e-4, rtol=0)
+        for n in (1, 2):
+            torch.testing.assert_close(vg.mochi_decode(vae, z, n), y, atol=2e-4, rtol=0)
+        torch.testing.assert_close(vae.decode(z).sample, y, atol=0, rtol=0)  # the VAE is left as it was
+        # a stronger check than the tolerance above: pieces that don't know their past do differ
+        assert (vg.mochi_decode(vae, z[:, :, 2:], 2)[:, :, 0] - y[:, :, 12]).abs().max() > 1e-2

@@ -1,6 +1,7 @@
 """Shared by the generation scripts 11–13: model versions, file checks, run records. torch is imported lazily."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import time
@@ -85,6 +86,101 @@ def verify_mochi(part: str) -> Path:
             raise RuntimeError(f"{f} has SHA-256 {got}, expected {h}. Do not use this copy.")
     marker.write_text(json.dumps(state))
     return snap
+
+
+@contextlib.contextmanager
+def _streaming(module):
+    """Inside this context, calling ``module`` on consecutive pieces of a video gives the same result as one call on all of it.
+
+    Every causal convolution remembers the last frames it saw and uses them as the padding of the next piece. Diffusers'
+    own frame-wise mode isn't used because it also changes the padding at the picture's edges.
+    """
+    import torch
+    from diffusers.models.autoencoders.autoencoder_kl_cogvideox import CogVideoXCausalConv3d
+
+    convs = [m for m in module.modules() if isinstance(m, CogVideoXCausalConv3d)]
+    if any(m.pad_mode != "replicate" or m.conv.stride[0] != 1 for m in convs):
+        raise RuntimeError("only causal convolutions with replicate padding and no temporal stride can be streamed")
+
+    def streamed(m):
+        last = None
+
+        def forward(x, conv_cache=None):
+            nonlocal last
+            if m.time_pad:
+                before = x[:, :, :1].expand(-1, -1, m.time_pad, -1, -1) if last is None else last
+                x = torch.cat([before, x], dim=2)
+                last = x[:, :, -m.time_pad:].clone()
+            pad = (m.width_pad, m.width_pad, m.height_pad, m.height_pad, 0, 0)
+            return m.conv(torch.nn.functional.pad(x, pad, mode="replicate")), None
+
+        return forward
+
+    for m in convs:
+        m.forward = streamed(m)
+    try:
+        yield
+    finally:
+        for m in convs:
+            del m.forward  # back to the class's own method
+
+
+def mochi_decode(vae, z, latent_frames: int = 2):
+    """Same as vae.decode(z), up to rounding, in a fraction of the memory: a few latent frames at a time.
+
+    Possible because Mochi's decoder is causal and has no attention. z: [1, 12, T, h, w] → [1, 3, 6(T-1)+1, 8h, 8w].
+    """
+    import torch
+
+    with _streaming(vae.decoder):
+        x = torch.cat([vae.decoder(piece)[0] for piece in z.split(latent_frames, dim=2)], dim=2)
+    return x[:, :, vae.temporal_compression_ratio - 1:]
+
+
+def _attend_by_rows(norm, attn, h, rows: int = 12):
+    """h + attn(norm(h)), in place. Mochi's attention runs over time at each pixel separately, so rows can take turns."""
+    x = norm(h)
+    for r in range(0, h.shape[3], rows):
+        part = x[:, :, :, r:r + rows].permute(0, 3, 4, 2, 1)  # [B, rows, W, T, C]
+        h[:, :, :, r:r + rows] += attn(part.flatten(0, 2).contiguous()).view(part.shape).permute(0, 4, 3, 1, 2)
+    return h
+
+
+def mochi_encode(vae, x, frames: int = 12):
+    """Same as vae.encode(x).latent_dist.mode(), up to rounding, with much less memory.
+
+    The encoder attends over all frames, so it can't be streamed as a whole. But only its first two blocks are large. Their
+    convolutions are streamed a few frames at a time, and their attention takes a few rows at a time.
+    """
+    import torch
+
+    enc = vae.encoder
+    first, down = enc.block_in, enc.down_blocks[0]
+    if any(a is not None for a in first.attentions):
+        raise RuntimeError("the first encoder block has attention, so it can't be streamed")
+
+    def stream(layers, h):
+        with contextlib.ExitStack() as stack:
+            for m in layers:
+                stack.enter_context(_streaming(m))
+            pieces = []
+            for piece in h.split(frames, dim=2):
+                if h is x:
+                    piece = enc.proj_in(enc.fourier_features(piece).permute(0, 2, 3, 4, 1)).permute(0, 4, 1, 2, 3)
+                for m in layers:
+                    piece = m(piece)[0]
+                pieces.append(piece)
+            return torch.cat(pieces, dim=2)
+
+    h = stream([first, down.conv_in], x)
+    for resnet, norm, attn in zip(down.resnets, down.norms, down.attentions):
+        h = stream([resnet], h)
+        if attn is not None:
+            h = _attend_by_rows(norm, attn, h)
+    for block in enc.down_blocks[1:]:
+        h = block(h)[0]
+    h = enc.nonlinearity(enc.norm_out(enc.block_out(h)[0]))
+    return enc.proj_out(h.permute(0, 2, 3, 4, 1)).permute(0, 4, 1, 2, 3).chunk(2, dim=1)[0]
 
 
 def to_uint8(video) -> np.ndarray:

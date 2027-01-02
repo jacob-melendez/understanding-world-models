@@ -5,7 +5,7 @@
   → codec/cosmos/{scene}_A.npy (357 frames, 832 wide)   codec/mochi/{scene}_A.npy (85 frames, 848 wide)
 
 What the codec loses, no generated clip can have. Comparing generated video with this control, rather than with the raw clip,
-separates generation from compression. Use the same --vae-dtype and --tiling as for the generated clips. The encoder's
+separates generation from compression. Use the same --vae-dtype as for the generated clips. The encoder's
 mean is used rather than a random sample, so the result is deterministic.
 """
 from __future__ import annotations
@@ -39,8 +39,11 @@ def roundtrip(vae, frames: np.ndarray, device: str) -> np.ndarray:
 
     with torch.no_grad():
         x = torch.from_numpy(np.array(frames)).to(device).permute(3, 0, 1, 2)[None].to(vae.dtype) / 127.5 - 1.0
-        z = vae.encode(x).latent_dist.mode()
-        y = vae.decode(z).sample[0].float().clamp(-1, 1)
+        if type(vae).__name__ == "AutoencoderKLMochi":  # a whole clip at once doesn't fit on a 48 GB card
+            y = vg.mochi_decode(vae, vg.mochi_encode(vae, x))
+        else:
+            y = vae.decode(vae.encode(x).latent_dist.mode()).sample
+        y = y[0].float().clamp(-1, 1)
         out = ((y + 1) * 127.5).round().to(torch.uint8).permute(1, 2, 3, 0).cpu().numpy()
     if out.shape != frames.shape:
         raise RuntimeError(f"round trip changed the shape from {frames.shape} to {out.shape}")
@@ -56,7 +59,6 @@ def main(argv=None) -> None:
     ap.add_argument("--num-frames", type=int, default=None)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--vae-dtype", choices=["float32", "bfloat16"], default="float32")
-    ap.add_argument("--tiling", action="store_true")
     a = ap.parse_args(argv)
     s = SETTINGS[a.model]
     n = a.num_frames or s["num_frames"]
@@ -68,12 +70,10 @@ def main(argv=None) -> None:
         print("nothing to do")
         return
     vae = load_vae(a.model, a.vae_dtype).to(a.device)
-    if a.tiling:
-        vae.enable_tiling()
     for scene in todo:
         real = vio.load_clip(a.root / "clips" / f"{scene}_A.npy")
         x = max((real.shape[2] - s["width"]) // 2, 0)
-        meta = dict(kind="codec", model=a.model, scene=scene, fps=vio.FPS, vae_dtype=a.vae_dtype, tiling=a.tiling)
+        meta = dict(kind="codec", model=a.model, scene=scene, fps=vio.FPS, vae_dtype=a.vae_dtype)
         with vg.Run(a.device, **meta) as run:
             out = roundtrip(vae, real[:n, :, x:real.shape[2] - x], a.device)
         path = vio.save_clip(a.root / "codec" / a.model / f"{scene}_A.npy", out, run.meta)
